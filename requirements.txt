@@ -6,3 +6,4 @@ xgboost-cpu==3.0.5; sys_platform == 'linux'
 streamlit==1.50.0
 tokenizers==0.22.1
 onnxruntime==1.23.2
+onnx==1.17.0

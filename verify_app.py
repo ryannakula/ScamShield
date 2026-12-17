@@ -12,8 +12,8 @@ app.slider[0].set_value(0).run()
 assert app.metric[0].value == "161"
 app.slider[0].set_value(100).run()
 assert app.metric[0].value == "0"
-for mode in ["DistilBERT", "Blend", "XGBoost"]:
-    app.radio[0].set_value(mode).run()
+for mode in ["Tree + full text", "Full text", "Tuned DistilBERT", "Hybrid", "Tree + tuned", "DistilBERT", "Blend", "XGBoost"]:
+    app.selectbox[1].select(mode).run()
     assert not app.exception and not app.warning, (app.exception, app.warning)
     assert any(mode.upper() in c.value for c in app.caption)
-print("All three models, blank input, custom text and threshold endpoints passed")
+print("All eight models, blank input, custom text and threshold endpoints passed")

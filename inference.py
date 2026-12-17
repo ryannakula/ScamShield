@@ -76,3 +76,15 @@ def contextual_score(pair, text):
     head = read("head.json")
     raw = embed(session, ids)[0] @ head["weights"] + head["bias"]
     return float(1/(1+np.exp(-raw)))
+
+
+def tuned_score(pair, text, include_full):
+    from encoder import pool
+    from tune import forward
+    from lexical import predict, vectorize
+    tok, session, _ = pair
+    ids = np.array([tok.encode(text[:768]).ids], dtype=np.int64)
+    params = [np.asarray(a, dtype=np.float32) for a in read("tuned.json")]
+    score = float(forward(pool(session, ids), params)[1][0])
+    full = float(predict(vectorize([text]), read("lexical.json"))[0]) if include_full else None
+    return score, full

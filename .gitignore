@@ -12,3 +12,4 @@ model.json
 tokenizer.json
 .streamlit/secrets.toml
 data/
+*.npz

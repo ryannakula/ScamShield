@@ -11,7 +11,11 @@ from inference import NAMES, TERMS, booster, contextual_score, download, explain
 
 st.set_page_config(page_title="ScamShield · Job review lab", page_icon="🔎", layout="wide")
 report = read("comparison.json")
-winner = report["winner"]
+experiment = read("tuning.json")
+new_models = ["Tree + full text", "Full text", "Tuned DistilBERT", "Tree + tuned", "Hybrid"]
+for split in ("validation", "test"):
+    report[split].update({k: experiment[split][k] for k in new_models})
+winner = experiment["candidate"]
 models = list(report["validation"])
 examples = {
     "Deposit request": "Work from home! We are looking for an online assistant to process payments. Earn weekly cash. Contact us today and pay a refundable security deposit to receive your equipment.",
@@ -27,8 +31,11 @@ def load_tree():
 
 
 @st.cache_resource
-def load_encoder():
-    from contextual import encoder
+def load_encoder(tuned):
+    if tuned:
+        from encoder import encoder
+    else:
+        from contextual import encoder
     folder = Path(os.environ.get("SCAMSHIELD_CACHE", tempfile.gettempdir()+"/scamshield-v1"))
     download(folder)
     return encoder(folder)
@@ -70,9 +77,12 @@ with review:
         sample = st.selectbox("Try an example", list(examples))
         text = st.text_area("Job description", examples[sample], key=sample, height=190, max_chars=20000)
         st.caption("Use public text only. The app processes input on the server. Remove personal and confidential details.")
-        choice = st.radio("Scoring model", models, index=models.index(winner), horizontal=True)
-        if choice != "XGBoost":
-            st.caption("DistilBERT reads the opening 24 tokens including special tokens. The first run downloads a 68 MB model.")
+        choice = st.selectbox("Scoring model", models, index=models.index(winner))
+        if choice in ("Full text", "Tree + full text"):
+            st.caption("Uses words and phrases throughout the description. Tree + full text combines 60% XGBoost and 40% text score.")
+        elif choice != "XGBoost":
+            limit = 32 if choice in new_models else 24
+            st.caption(f"DistilBERT reads the opening {limit} tokens including special tokens. The first run downloads a 68 MB model.")
         st.caption("Results update after you leave the text box. A low score cannot establish that an employer is genuine.")
     with right:
         if not re.search("[a-zA-Z]", text):
@@ -81,11 +91,27 @@ with review:
             scores, shap, values = explain(load_tree(), [text])
             score = float(scores[0])
             selected = choice
-            if choice != "XGBoost":
+            if choice in ("Full text", "Tree + full text"):
+                from lexical import vectorize, predict
+                full = float(predict(vectorize([text]), read("lexical.json"))[0])
+                score = full if choice == "Full text" else .6*score+.4*full
+                st.caption(f"XGBoost {scores[0]:.3f} · Full text {full:.3f}")
+            elif choice != "XGBoost":
                 try:
                     with st.spinner("Reading the opening with DistilBERT…"):
-                        context = contextual_score(load_encoder(), text)
-                    score = context if choice == "DistilBERT" else .75*score+.25*context
+                        if choice in new_models:
+                            from inference import tuned_score
+                            context, full = tuned_score(load_encoder(True), text, choice == "Hybrid")
+                            if choice == "Hybrid":
+                                score = .5*score + .3*full + .2*context
+                                st.caption(f"Full text {full:.3f}")
+                            elif choice == "Tree + tuned":
+                                score = .75*score + .25*context
+                            else:
+                                score = context
+                        else:
+                            context = contextual_score(load_encoder(False), text)
+                            score = context if choice == "DistilBERT" else .75*score+.25*context
                     st.caption(f"XGBoost {scores[0]:.3f} · DistilBERT {context:.3f}")
                 except (OSError, ValueError, RuntimeError):
                     selected = "XGBoost"
@@ -99,14 +125,18 @@ with review:
             contributions(values[0], shap[0])
 
 with compare:
+    old = report["test"]["Blend"]
+    new = report["test"][experiment["candidate"]]
+    st.info(f"Compared with the previous Blend, {experiment['candidate']} changed scams caught by "
+            f"{new['tp']-old['tp']:+d} and false alarms by {new['fp']-old['fp']:+d} on the same test set.")
     st.subheader("What happens when the cutoff moves?")
     st.caption("3,904 historical postings · 161 labeled fraudulent · 3,743 ordinary")
     model = st.selectbox("Explore a model", models, index=models.index(winner))
     default = report["validation"][model]["cutoff"]
-    experiment = st.toggle("Experiment with a different threshold")
-    if experiment:
+    simulate = st.toggle("Experiment with a different threshold")
+    if simulate:
         threshold = st.slider("Review cutoff (%)", 0, 100, round(default*100))
-        row = read("curves.json")[model][threshold]
+        row = read("tuned_curves.json" if model in new_models else "curves.json")[model][threshold]
         st.caption("This simulation leaves the deployed threshold unchanged.")
     else:
         st.caption(f"Validation-selected cutoff {default:.4f}")
@@ -122,13 +152,19 @@ with compare:
     st.dataframe(table, hide_index=True, width="stretch")
     st.caption("Always predicting ordinary gives 95.88% accuracy and catches zero scams. Compare recall and false alarms together.")
 with notes:
-    st.subheader("Three ways to read the same posting")
+    st.subheader("How the models read a posting")
     st.markdown("""
 **XGBoost** combines 1,200 selected words and phrases with 20 writing-style features. TreeSHAP attributes its raw margin to individual features.
 
 **DistilBERT** encodes the opening of each posting. A logistic classifier learns from the pooled vocabulary scores. The encoder stays frozen, so it can miss evidence later in the text.
 
-**Blend** combines 75% XGBoost and 25% DistilBERT. We choose cutoffs on validation data using F2, which favors recall, aiming for at least 45% precision.
+**Blend** is the previous default, combining 75% XGBoost and 25% frozen DistilBERT. The original models used validation F2 with a precision target.
+
+**Tree + full text** is the new default. It combines 60% XGBoost with 40% logistic regression on hashed words and two-word phrases from the full description.
+
+**Tuned DistilBERT** learns the final encoder normalization scale and bias alongside a classifier using the first 32 tokens. Earlier layers stay fixed. **Tree + tuned** mixes 75% XGBoost with 25% tuned scores. **Hybrid** combines 50% XGBoost, 30% full-description word and phrase scores and 20% tuned DistilBERT.
+
+We select new thresholds by validation recall with a maximum of 66 false alarms. The previous blend had 67 validation false alarms. Test results can differ.
 
 **Evaluation limits** · We group similar openings across the 17,880 EMSCAD postings. These older ads and a reused test split cannot establish performance on new job boards. Treat flags as prompts for human review.
 """)
