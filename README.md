@@ -1,5 +1,7 @@
 # ScamShield | Explainable job posting classifier
 
+**[Launch the live Streamlit dashboard](https://scamshield-ryannakula.streamlit.app/)** · Try a posting, inspect TreeSHAP contributions or compare model thresholds.
+
 **[Download the offline demo](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)**, extract it and open **index.html**. Paste a job description or try the fee disclaimer example. All predictions run locally in your browser.
 
 ## Streamlit dashboard
