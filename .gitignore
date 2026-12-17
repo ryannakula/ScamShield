@@ -1,3 +1,8 @@
 __pycache__/
 .venv/
 .env
+
+*.zip
+*.jsonl
+fake_job_postings.csv
+

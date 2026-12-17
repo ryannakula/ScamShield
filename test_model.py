@@ -28,4 +28,14 @@ class ModelTests(unittest.TestCase):
     def test_export(self):
         page = (ROOT / "index.html").read_text(encoding="utf8")
         expected = (ROOT / "template.html").read_text(encoding="utf8")
-        self.assertEqual(page, expected.replace("__MODEL__", json.dumps(self.model)))
+        before, after = expected.split("__MODEL__")
+        self.assertTrue(page.startswith(before) and page.endswith(after))
+        export = json.loads(page[len(before):-len(after)])
+        report = json.loads((ROOT / "results.json").read_text())
+        self.assertEqual(export["name"], report["winner"])
+        self.assertEqual(len(export["weights"]), 6000)
+        self.assertEqual(report["winner"], max(report["validation"],
+                         key=lambda name: report["validation"][name]["f1"]))
+        for row in report["test"].values():
+            self.assertEqual(row["tp"] + row["fn"], 161)
+            self.assertEqual(row["tn"] + row["fp"], 3743)

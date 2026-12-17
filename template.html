@@ -16,35 +16,47 @@ h2{font:36px Georgia;margin:20px 0}span{display:inline-block;padding:5px 10px;ba
 <h1>What tipped the model?</h1>
 Explore how a text classifier reads a job offer. Your text stays in this browser.
 <main><article><label for="post">JOB POSTING</label>
-<textarea id="post" rows="7" maxlength="10000">Remote assistant wanted. Pay a refundable deposit today to secure your laptop. No interview needed.</textarea>
-<div><button id="fee">Deposit request</button><button id="role">Data role</button><button id="edge">False positive</button></div>
+<textarea id="post" rows="7" maxlength="100000">Remote assistant wanted. Pay a refundable deposit today to secure your laptop. No interview needed.</textarea>
+<div><button id="fee">Deposit request</button><button id="role">Data role</button><button id="edge">Fee disclaimer</button></div>
 <button id="run">Analyze posting →</button></article>
 <article aria-live="polite"><small>MODEL OUTPUT</small><h2 id="result"></h2><p id="score"></p>
 <p>Words pushing toward a flag</p><div id="plus"></div>
 <p>Words pushing away from a flag</p><div id="minus"></div></article></main>
 <footer><details open><summary>How to read this experiment</summary>
-<p>Each word adds a signed weight to the total. Repeated words count again. Positive totals trigger a flag. The top four contributions per direction are shown. Unknown words add nothing.</p>
-<p>Trained on 32 invented English postings. Try “False positive” to see how the model misses negation. This demo cannot verify an employer or estimate the probability of fraud.</p></details></footer>
+<p>Each recognized word contributes a TF-IDF weight multiplied by its learned coefficient. The four strongest terms in each direction appear above. A margin of zero or higher triggers review.</p>
+<p>Trained on historical job descriptions from EMSCAD. Short messages, unfamiliar language and changed scam tactics can mislead the model. The margin is not a fraud probability. Verify employers independently.</p></details></footer>
 <script>
 const model=__MODEL__;
 const el=id=>document.getElementById(id), input=el('post');
 function analyze(){
  const words=input.value.toLowerCase().match(/[a-z]+/g)||[];
- const sums=new Map();
- let total=model.bias, hits=0;
+ const counts=new Map(), sums=new Map();
+ let norm=0, hits=0;
  for(const w of words){
    if(!Object.hasOwn(model.weights,w)) continue;
-   const v=model.weights[w];
-   hits++; total+=v; sums.set(w,(sums.get(w)||0)+v);
+   counts.set(w,(counts.get(w)||0)+1);
+   hits++;
  }
- el('result').textContent=!hits?'No known words':total>0?'Flagged for review':'Below threshold';
- el('score').textContent=hits?'Log odds '+total.toFixed(2)+' · '+hits+' of '+words.length+' words recognized':'Try a longer English posting.';
+ for(const [w,n] of counts){
+   const [idf,coef]=model.weights[w];
+   const tfidf=(1+Math.log(n))*idf;
+   norm+=tfidf**2;
+   sums.set(w,tfidf*coef);
+ }
+ let total=-model.cutoff;
+ for(const [w,value] of sums){
+   const contribution=value/Math.sqrt(norm);
+   sums.set(w,contribution);
+   total+=contribution;
+ }
+ el('result').textContent=!hits?'No known words':total>=0?'Flagged for review':'Below threshold';
+ el('score').textContent=hits?model.name+' · Margin '+total.toFixed(3)+' · '+hits+' of '+words.length+' words recognized':'Try a longer English posting.';
  for(const [id,d] of [['plus',1],['minus',-1]]){
    const box=el(id);
    box.replaceChildren();
    for(const [w,v] of [...sums].filter(x=>d*x[1]>0).sort((a,b)=>d*(b[1]-a[1])).slice(0,4)){
      const tag=document.createElement('span');
-     tag.textContent=w+' '+(v>0?'+':'')+v.toFixed(2);
+     tag.textContent=w+' '+(v>0?'+':'')+v.toFixed(3);
      box.append(tag);
    }
    if(!box.childElementCount) box.textContent='—';

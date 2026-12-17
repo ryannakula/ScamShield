@@ -1,6 +1,5 @@
-"""Train a multinomial Naive Bayes model and package an offline demo."""
+"""Original synthetic baseline for comparison."""
 import csv
-import json
 import math
 import re
 from collections import Counter
@@ -55,5 +54,3 @@ def evaluate(model, data):
 if __name__ == "__main__":
     model = train(rows("train.csv"))
     print(evaluate(model, rows("test.csv")))
-    page = (ROOT / "template.html").read_text(encoding="utf8")
-    (ROOT / "index.html").write_text(page.replace("__MODEL__", json.dumps(model)), encoding="utf8")
