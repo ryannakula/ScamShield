@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScamShield · Job posting lab</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:5vw 24px;background:#f3f5ee;color:#123b35;font:16px/1.55 system-ui}
+header,section{display:flex;justify-content:space-between;align-items:center;gap:16px}header{border-bottom:1px solid #cad7ce;padding-bottom:20px}
+b{font-size:21px}small,label{font: bold 12px monospace;letter-spacing:1px}h1{font:normal clamp(38px,6vw,68px)/1.05 Georgia;letter-spacing:-2px;margin:48px 0 12px}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;margin:32px 0}article{background:white;border-radius:22px;padding:28px}
+article+article{background:#113c36;color:#fff}textarea{width:100%;resize:vertical;border:1px solid #becfc6;border-radius:12px;padding:16px;font:inherit;margin:15px 0;color:inherit}
+button{background:#eaf0e9;color:inherit;border:0;padding:10px 14px;border-radius:24px;cursor:pointer;font-weight:600;margin:4px 2px}
+button:hover{outline:2px solid #699889}#run{background:#c2f67b;width:100%;padding:16px;margin-top:18px;font-size:16px}
+h2{font:36px Georgia;margin:20px 0}span{display:inline-block;padding:5px 10px;background:#22584e;border-radius:6px;margin:3px;font:14px monospace}
+#plus{color:#ffcca7}#minus{color:#bff48b}footer{font-size:14px}summary{cursor:pointer;font-weight:bold}@media(max-width:720px){main{grid-template-columns:1fr}article{padding:20px}}
+</style>
+<header><b>◈ ScamShield</b><small>OFFLINE NLP LAB</small></header>
+<h1>What tipped the model?</h1>
+Explore how a text classifier reads a job offer. Your text stays in this browser.
+<main><article><label for="post">JOB POSTING</label>
+<textarea id="post" rows="7" maxlength="10000">Remote assistant wanted. Pay a refundable deposit today to secure your laptop. No interview needed.</textarea>
+<div><button id="fee">Deposit request</button><button id="role">Data role</button><button id="edge">False positive</button></div>
+<button id="run">Analyze posting →</button></article>
+<article aria-live="polite"><small>MODEL OUTPUT</small><h2 id="result"></h2><p id="score"></p>
+<p>Words pushing toward a flag</p><div id="plus"></div>
+<p>Words pushing away from a flag</p><div id="minus"></div></article></main>
+<footer><details open><summary>How to read this experiment</summary>
+<p>Each word adds a signed weight to the total. Repeated words count again. Positive totals trigger a flag. The top four contributions per direction are shown. Unknown words add nothing.</p>
+<p>Trained on 32 invented English postings. Try “False positive” to see how the model misses negation. This demo cannot verify an employer or estimate the probability of fraud.</p></details></footer>
+<script>
+const model=__MODEL__;
+const el=id=>document.getElementById(id), input=el('post');
+function analyze(){
+ const words=input.value.toLowerCase().match(/[a-z]+/g)||[];
+ const sums=new Map();
+ let total=model.bias, hits=0;
+ for(const w of words){
+   if(!Object.hasOwn(model.weights,w)) continue;
+   const v=model.weights[w];
+   hits++; total+=v; sums.set(w,(sums.get(w)||0)+v);
+ }
+ el('result').textContent=!hits?'No known words':total>0?'Flagged for review':'Below threshold';
+ el('score').textContent=hits?'Log odds '+total.toFixed(2)+' · '+hits+' of '+words.length+' words recognized':'Try a longer English posting.';
+ for(const [id,d] of [['plus',1],['minus',-1]]){
+   const box=el(id);
+   box.replaceChildren();
+   for(const [w,v] of [...sums].filter(x=>d*x[1]>0).sort((a,b)=>d*(b[1]-a[1])).slice(0,4)){
+     const tag=document.createElement('span');
+     tag.textContent=w+' '+(v>0?'+':'')+v.toFixed(2);
+     box.append(tag);
+   }
+   if(!box.childElementCount) box.textContent='—';
+ }
+}
+for(const [id,text] of Object.entries({fee:input.value,role:'Build Python dashboards with our analytics team. Apply through the careers portal.',edge:'No registration fee is charged to candidates.'})){
+ el(id).onclick=()=>{input.value=text;analyze()};
+}
+el('run').onclick=analyze;
+input.oninput=()=>{el('result').textContent='Ready to analyze';for(const id of ['score','plus','minus'])el(id).replaceChildren()};
+analyze();
+</script></html>

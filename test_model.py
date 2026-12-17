@@ -1,0 +1,31 @@
+import json
+import unittest
+from model import ROOT, rows, train, predict, evaluate, tokens
+
+
+class ModelTests(unittest.TestCase):
+    def setUp(self):
+        self.data = rows("train.csv")
+        self.model = train(self.data)
+
+    def test_unknown(self):
+        for text in ["", "123", "unseenword", "你好"]:
+            self.assertIsNone(predict(self.model, text))
+
+    def test_examples(self):
+        self.assertEqual(predict(self.model, "PAY a refundable deposit!"), 1)
+        self.assertEqual(predict(self.model, "Build Python dashboards"), 0)
+
+    def test_disjoint(self):
+        training = {tuple(tokens(t)) for _, t in self.data}
+        for _, text in rows("test.csv"):
+            self.assertNotIn(tuple(tokens(text)), training)
+
+    def test_regression(self):
+        self.assertEqual(evaluate(self.model, rows("test.csv")),
+                         dict(TP=5, FP=3, TN=3, FN=1))
+
+    def test_export(self):
+        page = (ROOT / "index.html").read_text(encoding="utf8")
+        expected = (ROOT / "template.html").read_text(encoding="utf8")
+        self.assertEqual(page, expected.replace("__MODEL__", json.dumps(self.model)))

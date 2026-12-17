@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ScamShield · Job posting lab</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:5vw 24px;background:#f3f5ee;color:#123b35;font:16px/1.55 system-ui}
+header,section{display:flex;justify-content:space-between;align-items:center;gap:16px}header{border-bottom:1px solid #cad7ce;padding-bottom:20px}
+b{font-size:21px}small,label{font: bold 12px monospace;letter-spacing:1px}h1{font:normal clamp(38px,6vw,68px)/1.05 Georgia;letter-spacing:-2px;margin:48px 0 12px}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;margin:32px 0}article{background:white;border-radius:22px;padding:28px}
+article+article{background:#113c36;color:#fff}textarea{width:100%;resize:vertical;border:1px solid #becfc6;border-radius:12px;padding:16px;font:inherit;margin:15px 0;color:inherit}
+button{background:#eaf0e9;color:inherit;border:0;padding:10px 14px;border-radius:24px;cursor:pointer;font-weight:600;margin:4px 2px}
+button:hover{outline:2px solid #699889}#run{background:#c2f67b;width:100%;padding:16px;margin-top:18px;font-size:16px}
+h2{font:36px Georgia;margin:20px 0}span{display:inline-block;padding:5px 10px;background:#22584e;border-radius:6px;margin:3px;font:14px monospace}
+#plus{color:#ffcca7}#minus{color:#bff48b}footer{font-size:14px}summary{cursor:pointer;font-weight:bold}@media(max-width:720px){main{grid-template-columns:1fr}article{padding:20px}}
+</style>
+<header><b>◈ ScamShield</b><small>OFFLINE NLP LAB</small></header>
+<h1>What tipped the model?</h1>
+Explore how a text classifier reads a job offer. Your text stays in this browser.
+<main><article><label for="post">JOB POSTING</label>
+<textarea id="post" rows="7" maxlength="10000">Remote assistant wanted. Pay a refundable deposit today to secure your laptop. No interview needed.</textarea>
+<div><button id="fee">Deposit request</button><button id="role">Data role</button><button id="edge">False positive</button></div>
+<button id="run">Analyze posting →</button></article>
+<article aria-live="polite"><small>MODEL OUTPUT</small><h2 id="result"></h2><p id="score"></p>
+<p>Words pushing toward a flag</p><div id="plus"></div>
+<p>Words pushing away from a flag</p><div id="minus"></div></article></main>
+<footer><details open><summary>How to read this experiment</summary>
+<p>Each word adds a signed weight to the total. Repeated words count again. Positive totals trigger a flag. The top four contributions per direction are shown. Unknown words add nothing.</p>
+<p>Trained on 32 invented English postings. Try “False positive” to see how the model misses negation. This demo cannot verify an employer or estimate the probability of fraud.</p></details></footer>
+<script>
+const model={"bias": 0.0, "weights": {"a": -0.19088268909598827, "accessible": -0.6608863183417238, "account": 0.03226086221822148, "activate": 0.7254080427781668, "agent": 0.7254080427781668, "alerts": -0.6608863183417238, "allowance": -0.6608863183417238, "an": -0.6608863183417238, "analysis": -0.6608863183417238, "analysts": -0.6608863183417238, "analytics": -0.6608863183417238, "and": -1.2205021062771466, "annual": -0.6608863183417238, "application": -0.6608863183417238, "applications": -0.6608863183417238, "apply": -0.6608863183417238, "assist": -0.6608863183417238, "bank": 0.7254080427781668, "before": 1.1308731508863312, "bonus": 0.7254080427781668, "build": -1.0663514264498883, "business": -0.6608863183417238, "buy": 0.7254080427781668, "cards": 0.7254080427781668, "careers": -0.6608863183417238, "cash": 1.1308731508863312, "checks": -0.6608863183417238, "codes": 0.7254080427781668, "coding": -0.6608863183417238, "collaborate": -0.6608863183417238, "commission": 0.7254080427781668, "company": -0.6608863183417238, "confirm": 0.7254080427781668, "confirmed": 0.7254080427781668, "contact": 0.7254080427781668, "customers": -0.6608863183417238, "daily": 1.1308731508863312, "dashboards": -0.6608863183417238, "data": -1.0663514264498883, "day": 0.7254080427781668, "deposit": 1.418555223338112, "design": -0.6608863183417238, "designers": -0.6608863183417238, "details": 0.7254080427781668, "develop": -0.6608863183417238, "discussion": -0.6608863183417238, "document": -0.6608863183417238, "earn": 1.1308731508863312, "employees": -0.6608863183417238, "engineering": -1.0663514264498883, "equipment": 0.03226086221822148, "exercise": -0.6608863183417238, "experience": 0.03226086221822148, "experiments": -0.6608863183417238, "fee": 0.7254080427781668, "findings": -0.6608863183417238, "first": 0.7254080427781668, "flexible": -0.6608863183417238, "for": 0.4377259703263859, "gift": 0.7254080427781668, "graduate": -0.6608863183417238, "guaranteed": 1.1308731508863312, "hiring": 0.03226086221822148, "hours": -0.6608863183417238, "immediately": 0.7254080427781668, "incidents": -0.6608863183417238, "includes": -1.0663514264498883, "income": 0.7254080427781668, "instant": 0.7254080427781668, "internship": -1.0663514264498883, "interview": 0.4377259703263859, "interviews": -0.6608863183417238, "investigate": -0.6608863183417238, "is": -0.37320424588994294, "issues": -0.6608863183417238, "job": 1.418555223338112, "join": -0.6608863183417238, "joining": 1.1308731508863312, "laptop": 0.03226086221822148, "learning": -0.6608863183417238, "limited": 0.7254080427781668, "machine": -0.6608863183417238, "maintain": -0.6608863183417238, "manager": 0.7254080427781668, "managers": -0.6608863183417238, "mentorship": -0.6608863183417238, "message": 0.7254080427781668, "models": -0.6608863183417238, "money": 1.1308731508863312, "monitor": -0.6608863183417238, "monthly": -0.6608863183417238, "needed": 0.7254080427781668, "new": -0.6608863183417238, "next": 0.7254080427781668, "no": 0.4377259703263859, "now": 1.641698774652322, "offer": 0.7254080427781668, "offers": -0.6608863183417238, "on": 0.7254080427781668, "only": 1.1308731508863312, "otp": 1.1308731508863312, "our": -0.8840298696559336, "paid": -0.6608863183417238, "password": 0.03226086221822148, "pay": 1.641698774652322, "payroll": 0.7254080427781668, "pipelines": -0.6608863183417238, "portal": -0.6608863183417238, "portfolio": -0.6608863183417238, "preferred": -0.6608863183417238, "process": -0.6608863183417238, "processing": 0.7254080427781668, "product": -0.6608863183417238, "provide": -0.6608863183417238, "python": -1.0663514264498883, "quality": -0.6608863183417238, "receive": 0.7254080427781668, "reference": -0.6608863183417238, "refundable": 1.1308731508863312, "registration": 0.7254080427781668, "remote": -0.6608863183417238, "report": -0.6608863183417238, "reports": -0.6608863183417238, "requests": -0.6608863183417238, "required": -0.6608863183417238, "reset": -0.6608863183417238, "resume": -0.6608863183417238, "review": -1.0663514264498883, "role": -1.0663514264498883, "secure": 0.7254080427781668, "security": 0.03226086221822148, "selection": 0.7254080427781668, "send": 1.8240203314462764, "services": -0.6608863183417238, "share": 0.7254080427781668, "simple": 0.7254080427781668, "slots": 0.7254080427781668, "sql": -0.6608863183417238, "stipend": -0.6608863183417238, "submit": -0.6608863183417238, "support": -0.6608863183417238, "task": 0.7254080427781668, "tasks": 0.7254080427781668, "team": -1.3540334989016691, "telegram": 0.7254080427781668, "test": -0.6608863183417238, "the": 0.03226086221822148, "this": -0.6608863183417238, "through": -1.0663514264498883, "to": 0.5918766501536441, "today": 1.418555223338112, "training": 0.03226086221822148, "transfer": 1.1308731508863312, "two": -0.6608863183417238, "unlock": 0.7254080427781668, "upfront": 0.7254080427781668, "verification": 0.7254080427781668, "via": 0.7254080427781668, "we": -0.6608863183417238, "web": -0.6608863183417238, "website": -0.6608863183417238, "whatsapp": 1.1308731508863312, "with": -1.3540334989016691, "without": 0.7254080427781668, "work": 0.03226086221822148, "your": 1.8240203314462764}};
+const el=id=>document.getElementById(id), input=el('post');
+function analyze(){
+ const words=input.value.toLowerCase().match(/[a-z]+/g)||[];
+ const sums=new Map();
+ let total=model.bias, hits=0;
+ for(const w of words){
+   if(!Object.hasOwn(model.weights,w)) continue;
+   const v=model.weights[w];
+   hits++; total+=v; sums.set(w,(sums.get(w)||0)+v);
+ }
+ el('result').textContent=!hits?'No known words':total>0?'Flagged for review':'Below threshold';
+ el('score').textContent=hits?'Log odds '+total.toFixed(2)+' · '+hits+' of '+words.length+' words recognized':'Try a longer English posting.';
+ for(const [id,d] of [['plus',1],['minus',-1]]){
+   const box=el(id);
+   box.replaceChildren();
+   for(const [w,v] of [...sums].filter(x=>d*x[1]>0).sort((a,b)=>d*(b[1]-a[1])).slice(0,4)){
+     const tag=document.createElement('span');
+     tag.textContent=w+' '+(v>0?'+':'')+v.toFixed(2);
+     box.append(tag);
+   }
+   if(!box.childElementCount) box.textContent='—';
+ }
+}
+for(const [id,text] of Object.entries({fee:input.value,role:'Build Python dashboards with our analytics team. Apply through the careers portal.',edge:'No registration fee is charged to candidates.'})){
+ el(id).onclick=()=>{input.value=text;analyze()};
+}
+el('run').onclick=analyze;
+input.oninput=()=>{el('result').textContent='Ready to analyze';for(const id of ['score','plus','minus'])el(id).replaceChildren()};
+analyze();
+</script></html>
