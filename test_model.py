@@ -33,9 +33,12 @@ class ModelTests(unittest.TestCase):
         export = json.loads(page[len(before):-len(after)])
         report = json.loads((ROOT / "results.json").read_text())
         self.assertEqual(export["name"], report["winner"])
-        self.assertEqual(len(export["weights"]), 6000)
+        self.assertEqual(len(export["terms"]), 1200)
         self.assertEqual(report["winner"], max(report["validation"],
-                         key=lambda name: report["validation"][name]["f1"]))
+                         key=lambda name: report["validation"][name]["f2"]))
+        self.assertEqual(len(export["trees"]), 180)
+        self.assertEqual(export["cutoff"], report["validation"][export["name"]]["cutoff"])
+        self.assertEqual(len(export["shape"]), 20)
         for row in report["test"].values():
             self.assertEqual(row["tp"] + row["fn"], 161)
             self.assertEqual(row["tn"] + row["fp"], 3743)

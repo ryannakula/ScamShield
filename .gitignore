@@ -6,3 +6,4 @@ __pycache__/
 *.jsonl
 fake_job_postings.csv
 
+model.json

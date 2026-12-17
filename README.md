@@ -1,43 +1,47 @@
 # ScamShield | Explainable job posting classifier
 
-Paste a job description to see which words influence a linear SVM. The model runs in your browser, without sending text to a server.
+**[Download the offline demo](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)**, extract it and open **index.html**. Paste a job description or try the fee disclaimer example. All predictions run locally in your browser.
 
-**[Download the demo and source](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)**, unzip and open **index.html**. Try editing an example to see how the margin changes. Zero is the review threshold. The margin is not a probability.
+## Did the trees catch more scams?
 
-## What improved?
+On 3,904 held-out job descriptions, **XGBoost caught seven more scams and raised nine fewer false alarms** than the previous linear SVM. Random Forest raised the fewest false alarms but missed the most scams.
 
-On 3,904 held-out postings the new model caught **60 of 161 scams** versus 36 for the original synthetic classifier. False alarms fell from 126 to 62. It still missed 101 scams. Use this as an NLP experiment, never as proof that an employer is genuine.
-
-| Model | Accuracy | Precision | Recall | F1 | False alarms | Misses |
+| Model | Scams caught / 161 | False alarms | Accuracy | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Always ordinary | 95.88% | 0% | 0% | 0% | 0 | 161 |
-| Original synthetic NB | 93.57% | 22.22% | 22.36% | 22.29% | 126 | 125 |
-| Complement NB | 95.62% | 45.19% | 29.19% | 35.47% | 57 | 114 |
-| Logistic regression | **95.95%** | **51.40%** | 34.16% | 41.04% | **52** | 106 |
-| Linear SVM | 95.82% | 49.18% | **37.27%** | **42.40%** | 62 | **101** |
+| Previous linear SVM | 60 | 62 | 95.82% | 49.18% | 37.27% | 42.40% |
+| Random Forest | 53 | **49** | 95.98% | 51.96% | 32.92% | 40.30% |
+| **XGBoost** | **67** | 53 | **96.23%** | **55.83%** | **41.61%** | **47.69%** |
 
-Accuracy alone rewards ignoring rare scams. We selected the model and its cutoff by fraud-class F1 on validation data. The SVM narrowly led logistic regression there (45.28% vs 45.04%). On test data logistic regression made five fewer total errors, but the SVM identified five additional scams. These small differences may change across splits.
+The selected model still missed **94 scams**. Predicting every job as ordinary would score 95.88% accuracy. A below-threshold result cannot verify an employer. With only 161 positive test examples and a previously used test set, treat the improvement as descriptive. Confirm on newer independent data before deployment.
 
-## Data and experiment design
+## What changed?
 
-[Real / Fake Job Posting Prediction](https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction), shared by Shivam Bansal on Kaggle, contains 17,880 historical postings from the Employment Scam Aegean Dataset (EMSCAD), including 866 labeled fraudulent. Only descriptions enter the model. The archive is excluded from GitHub.
+- **Text features.** Extract binary word and two-word phrase indicators from descriptions. Require ten training documents per candidate, then retain 1,200 features by chi-squared association with the training labels.
+- **Writing style.** Add 20 numeric features for word counts, diversity, mean length, punctuation, uppercase text, links, currency and language about payments, contact and urgency. Keyword patterns count substring matches and can misread negation.
+- **Models.** Compare 100 balanced bootstrap trees (depth 14) with 180 boosted trees (depth 5, positive weight 5). Both receive the same 1,220 features. The archived SVM uses TF-IDF and its original F1 cutoff, so this comparison measures the whole pipeline.
+- **Selection.** For each tree model, maximize validation F2 among thresholds reaching 45% precision. F2 emphasizes recall. XGBoost won with 34.46% versus 29.41% for Random Forest. Its cutoff was 0.35662. Precision on future data can be lower.
+- **Explanations.** The demo computes a score minus the cutoff. Each split contributes the change from an equal-weight average of its child nodes to the chosen child. The four strongest changes per direction are displayed in raw log-odds units. These are path-based heuristics, not calibrated probabilities or causal effects.
 
-- Group by the first 40 lowercase ASCII word tokens (12,335 groups). Keep groups together with five stratified group folds, seed 42. Different openings can still hide similar ads. This is not a chronological or employer-disjoint test.
-- Train on 10,471 descriptions (547 fraud), tune on 3,505 (158), then evaluate on 3,904 (161). Fit the 6,000-term TF-IDF vocabulary and IDF on training only.
-- Use sublinear term frequency and L2 normalization. Multiply each normalized feature by its coefficient to explain the score. The cutoff absorbs the intercept. Unrecognized inputs abstain in the demo. The original model's seven abstentions count as unflagged. Undefined precision is reported as zero.
-- See [results.json](results.json) for counts, validation metrics and CSV checksum. Short messages, negation and emerging fraud tactics remain challenges. A future test should use newer independently labeled postings.
+## Data and evaluation
+
+[EMSCAD on Kaggle](https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction) contains 17,880 historical ads including 866 marked fraudulent. Only the description is used. Neither raw postings nor per-post predictions are included.
+
+The original split groups ads by their first 40 normalized English words, keeping identical openings together across five stratified group folds (seed 42). Training has 10,471 rows (547 scams), validation 3,505 (158) and test 3,904 (161). This reduces repeated-template leakage but cannot rule out shared employers or reworded duplicates.
+
+See [tree results](results.json) and [earlier baselines](baseline.json) for validation scores, test confusion counts and the CSV checksum.
 
 ## Reproduce with Python 3.12
 
-Download the ZIP from Kaggle as jobs.zip. From the repository root in a fresh virtual environment run
+Download the Kaggle archive as jobs.zip. In a fresh virtual environment run
 
 ~~~sh
 python -m pip install -r requirements.txt
-python benchmark.py jobs.zip check.jsonl
+python benchmark.py jobs.zip
+python trees.py jobs.zip check.jsonl
 python -m unittest -v
 node verify.cjs check.jsonl
 ~~~
 
-The optional last step uses Node.js to compare the demo's JavaScript decisions and rounded margins with Python on all held-out descriptions. Omit check.jsonl from the training command to skip exporting raw examples. Keep this file local. Training rebuilds results.json and index.html from template.html. Small floating-point differences are possible across platforms.
+The first training command regenerates baseline.json. The second trains both tree models and builds results.json and the self-contained index.html from template.html. The optional check.jsonl contains job text and Python margins. Keep it local. Omit that argument to skip exporting examples. The Node.js check compares 3,904 JavaScript predictions and rounded margins with Python. Without a file argument it runs quick demo checks.
 
-The original from-scratch Naive Bayes baseline remains in model.py with synthetic train.csv and test.csv. Running it separately will not overwrite the real-data demo.
+The original synthetic Naive Bayes implementation remains in model.py with train.csv and test.csv for study.

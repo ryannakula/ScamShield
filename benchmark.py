@@ -80,18 +80,8 @@ def run(path):
     report = dict(csv_sha256=digest, sizes=sizes, groups=len(set(groups)),
                   legacy_abstentions=old.count(None), validation=validation,
                   winner=winner, test=results)
-    Path("results.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+    Path("baseline.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     print(json.dumps(report))
-    w, cutoff = models[winner]
-    weights = dict(zip(vectorizer.get_feature_names_out(), zip(vectorizer.idf_, w)))
-    export = dict(name=winner, cutoff=cutoff, weights=weights)
-    if len(sys.argv) > 2:
-        with open(sys.argv[2], "w", encoding="utf8") as out:
-            for text, margin in zip(texts[test], held @ w - cutoff):
-                out.write(json.dumps([text, margin]) + "\n")
-    page = Path("template.html").read_text(encoding="utf8")
-    Path("index.html").write_text(page.replace("__MODEL__", json.dumps(export, separators=(",", ":"))),
-                                  encoding="utf8")
 
 
 if __name__ == "__main__":
