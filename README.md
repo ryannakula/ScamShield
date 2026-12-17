@@ -2,6 +2,37 @@
 
 **[Download the offline demo](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)**, extract it and open **index.html**. Paste a job description or try the fee disclaimer example. All predictions run locally in your browser.
 
+## Streamlit dashboard
+
+**Four additional scams detected, ten additional false alarms.** The blend led on validation F2 (37.70% versus 34.46% for XGBoost), so it is the dashboard default. It trades precision and accuracy for recall. The standalone short-context model caught only two scams at its validation cutoff and should be treated as experimental.
+
+| Model | Scams caught / 161 | False alarms | Accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| XGBoost | 67 | 53 | 96.23% | 55.83% | 41.61% | 47.69% |
+| Frozen DistilBERT + logistic head | 2 | 4 | 95.82% | 33.33% | 1.24% | 2.40% |
+| Blend | 71 | 63 | 96.08% | 52.99% | 44.10% | 48.14% |
+
+[Validation and test results](comparison.json) · [Dashboard source](app.py) · [Training pipeline](contextual.py)
+
+The blend missed 90 scams. The small gain on this reused test split needs independent confirmation. The offline HTML demo still uses XGBoost only.
+
+Run the dashboard locally with Python 3.12 from the repository root.
+
+~~~sh
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+~~~
+
+- **Review a posting** compares an XGBoost model, a DistilBERT classifier and a blend. TreeSHAP explains the XGBoost component only. Its signed feature contributions plus the base value reproduce the raw margin. The original HTML demo instead uses branch averages.
+- **Compare models** lets you change the cutoff and explore false alarms versus missed scams on the same 3,904 test descriptions. The slider uses aggregated counts. It never changes the deployed threshold.
+- **How it works** summarizes model inputs, validation and limitations. The Streamlit server receives submitted text. Use public examples without personal data.
+
+### Contextual model
+
+The frozen [DistilBERT checkpoint](https://huggingface.co/Xenova/distilbert-base-uncased/tree/5d73105e39e322b779ff7a8fcd11530fa579165b) runs through quantized ONNX Runtime. On first use the app downloads the tokenizer and encoder, checking both SHA-256 digests. No job text goes to Hugging Face. To limit CPU costs, the tokenizer reads the first 512 characters and retains up to 24 tokens including special tokens. A balanced logistic classifier learns from 954 mean-pooled vocabulary logits (every 32nd coordinate of 30,522). Training-only standardization is folded into the classifier weights. Only the classifier is trained. The blend uses 75% XGBoost and 25% contextual score. Scores are uncalibrated.
+
+The benchmark uses batches of 32 distinct token sequences. Live single-example quantization can produce small score differences. The short context misses evidence later in a posting. For fresh evidence of generalization, evaluate on recent job ads from new sources.
+
 ## Did the trees catch more scams?
 
 On 3,904 held-out job descriptions, **XGBoost caught seven more scams and raised nine fewer false alarms** than the previous linear SVM. Random Forest raised the fewest false alarms but missed the most scams.
@@ -32,15 +63,20 @@ See [tree results](results.json) and [earlier baselines](baseline.json) for vali
 
 ## Reproduce with Python 3.12
 
-Download the Kaggle archive as jobs.zip. In a fresh virtual environment run
+Download the Kaggle archive as data/emscad.zip in a local data folder. In a fresh virtual environment run
 
 ~~~sh
 python -m pip install -r requirements.txt
-python benchmark.py jobs.zip
-python trees.py jobs.zip check.jsonl
+python benchmark.py data/emscad.zip
+python trees.py data/emscad.zip check.jsonl
+python contextual.py data
+python verify_shap.py check.jsonl
+python verify_app.py
 python -m unittest -v
 node verify.cjs check.jsonl
 ~~~
+
+The contextual training command exports head.json, comparison.json and the threshold counts in curves.json. Keep the data folder private. Run verify_app.py with network access for the first encoder download or set SCAMSHIELD_CACHE to the data folder.
 
 The first training command regenerates baseline.json. The second trains both tree models and builds results.json and the self-contained index.html from template.html. The optional check.jsonl contains job text and Python margins. Keep it local. Omit that argument to skip exporting examples. The Node.js check compares 3,904 JavaScript predictions and rounded margins with Python. Without a file argument it runs quick demo checks.
 

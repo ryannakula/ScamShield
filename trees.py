@@ -80,6 +80,9 @@ def run(path):
     print(results, flush=True)
     clf = models[winner]
     cutoff = validation[winner]["cutoff"]
+    models["XGBoost"].save_model("booster.json")
+    Path("terms.json").write_text(json.dumps(terms))
+    np.save(Path(path).parent / "xgb.npy", models["XGBoost"].predict_proba(x)[:, 1])
     save(clf, terms, winner, cutoff)
     if len(sys.argv) > 2:
         with open(sys.argv[2], "w", encoding="utf8") as out:
@@ -120,4 +123,5 @@ def render():
 
 if __name__ == "__main__":
     run(sys.argv[1])
+
 

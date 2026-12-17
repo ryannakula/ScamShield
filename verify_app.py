@@ -1,0 +1,19 @@
+from streamlit.testing.v1 import AppTest
+
+app = AppTest.from_file("app.py", default_timeout=120).run()
+assert not app.exception, app.exception
+assert len(app.metric) == 4
+app.selectbox[0].select("Custom text").run()
+assert app.info
+app.text_area[0].input("Work from home and pay a refundable deposit today.").run()
+assert not app.exception
+app.toggle[0].set_value(True).run()
+app.slider[0].set_value(0).run()
+assert app.metric[0].value == "161"
+app.slider[0].set_value(100).run()
+assert app.metric[0].value == "0"
+for mode in ["DistilBERT", "Blend", "XGBoost"]:
+    app.radio[0].set_value(mode).run()
+    assert not app.exception and not app.warning, (app.exception, app.warning)
+    assert any(mode.upper() in c.value for c in app.caption)
+print("All three models, blank input, custom text and threshold endpoints passed")

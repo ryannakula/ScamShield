@@ -7,3 +7,8 @@ __pycache__/
 fake_job_postings.csv
 
 model.json
+*.npy
+*.onnx
+tokenizer.json
+.streamlit/secrets.toml
+data/

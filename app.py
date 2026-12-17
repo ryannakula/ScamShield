@@ -1,0 +1,136 @@
+"""Run with streamlit run app.py."""
+import html
+import os
+import re
+import tempfile
+from pathlib import Path
+
+import streamlit as st
+
+from inference import NAMES, TERMS, booster, contextual_score, download, explain, read
+
+st.set_page_config(page_title="ScamShield · Job review lab", page_icon="🔎", layout="wide")
+report = read("comparison.json")
+winner = report["winner"]
+models = list(report["validation"])
+examples = {
+    "Deposit request": "Work from home! We are looking for an online assistant to process payments. Earn weekly cash. Contact us today and pay a refundable security deposit to receive your equipment.",
+    "Data analyst": "We are hiring a data analyst to join our analytics team. You will write SQL queries, build dashboards and work with product managers to evaluate customer experiments. Apply through our careers portal.",
+    "Fee disclaimer": "No registration fee is charged to candidates.",
+    "Custom text": "",
+}
+
+
+@st.cache_resource
+def load_tree():
+    return booster()
+
+
+@st.cache_resource
+def load_encoder():
+    from contextual import encoder
+    folder = Path(os.environ.get("SCAMSHIELD_CACHE", tempfile.gettempdir()+"/scamshield-v1"))
+    download(folder)
+    return encoder(folder)
+
+
+def contributions(values, shap):
+    st.subheader("What shaped the XGBoost score?")
+    st.caption("TreeSHAP · Six largest contributions in log-odds. Orange pushes toward review. Teal pushes away.")
+    order = abs(shap[:-1]).argsort()[::-1][:6]
+    scale = max(abs(shap[order[0]]), 1e-10)
+    bars = []
+    for i in order:
+        value = float(shap[i])
+        label = NAMES[i]
+        if i < len(TERMS):
+            label = ("Contains “" if values[i] else "Missing “") + label + "”"
+        else:
+            label += f" ({int(values[i])})"
+        width = abs(value)*49/scale
+        start = 50-width if value < 0 else 50
+        color = "#08786E" if value < 0 else "#BB521F"
+        bars.append(f"""<div style="display:grid;grid-template-columns:37% 42% 21%;align-items:center;margin:11px 0;font-size:14px">
+        <span>{html.escape(label)}</span>
+        <div style="background:linear-gradient(90deg,#eef2ef 49.7%,#78928b 50%,#eef2ef 50.3%);border-radius:5px">
+        <div style="margin-left:{start}%;width:{width}%;height:12px;background:{color};border-radius:3px"></div></div>
+        <b style="text-align:right;color:{color}">{value:+.3f}</b></div>""")
+    st.html("".join(bars))
+    st.caption(f"Base {shap[-1]:+.3f}  +  all feature effects {shap[:-1].sum():+.3f}  =  raw margin {shap.sum():+.3f}. "
+               "These effects describe the tree model only. They do not explain the language model.")
+
+
+st.caption("SCAMSHIELD   /   APPLIED NLP")
+st.title("Job posting review lab")
+st.write("Explore a job description, inspect the evidence and see where the models make mistakes.")
+review, compare, notes = st.tabs(["Review a posting", "Compare models", "How it works"])
+with review:
+    left, right = st.columns([1, 1.1], gap="large")
+    with left:
+        sample = st.selectbox("Try an example", list(examples))
+        text = st.text_area("Job description", examples[sample], key=sample, height=190, max_chars=20000)
+        st.caption("Use public text only. The app processes input on the server. Remove personal and confidential details.")
+        choice = st.radio("Scoring model", models, index=models.index(winner), horizontal=True)
+        if choice != "XGBoost":
+            st.caption("DistilBERT reads the opening 24 tokens including special tokens. The first run downloads a 68 MB model.")
+        st.caption("Results update after you leave the text box. A low score cannot establish that an employer is genuine.")
+    with right:
+        if not re.search("[a-zA-Z]", text):
+            st.info("Enter an English job description to see the model output.")
+        else:
+            scores, shap, values = explain(load_tree(), [text])
+            score = float(scores[0])
+            selected = choice
+            if choice != "XGBoost":
+                try:
+                    with st.spinner("Reading the opening with DistilBERT…"):
+                        context = contextual_score(load_encoder(), text)
+                    score = context if choice == "DistilBERT" else .75*score+.25*context
+                    st.caption(f"XGBoost {scores[0]:.3f} · DistilBERT {context:.3f}")
+                except (OSError, ValueError, RuntimeError):
+                    selected = "XGBoost"
+                    st.warning("The encoder is unavailable. Showing XGBoost only.")
+            cutoff = report["validation"][selected]["cutoff"]
+            with st.container(border=True):
+                st.caption(selected.upper() + "   /   REVIEW DECISION")
+                st.subheader("Flagged for review" if score >= cutoff else "Below review threshold")
+                st.progress(min(1.0, max(0.0, float(score))))
+                st.caption(f"Score {score:.3f} · Cutoff {cutoff:.3f} · Scores are not calibrated fraud probabilities.")
+            contributions(values[0], shap[0])
+
+with compare:
+    st.subheader("What happens when the cutoff moves?")
+    st.caption("3,904 historical postings · 161 labeled fraudulent · 3,743 ordinary")
+    model = st.selectbox("Explore a model", models, index=models.index(winner))
+    default = report["validation"][model]["cutoff"]
+    experiment = st.toggle("Experiment with a different threshold")
+    if experiment:
+        threshold = st.slider("Review cutoff (%)", 0, 100, round(default*100))
+        row = read("curves.json")[model][threshold]
+        st.caption("This simulation leaves the deployed threshold unchanged.")
+    else:
+        st.caption(f"Validation-selected cutoff {default:.4f}")
+        row = report["test"][model]
+    for col, key, label in zip(st.columns(4), ["tp", "fn", "fp", "tn"],
+                               ["Scams caught", "Scams missed", "False alarms", "Correctly cleared"]):
+        col.metric(label, f"{row[key]:,}", border=True)
+    st.subheader("Results at the original cutoffs")
+    table = []
+    for name, m in report["test"].items():
+        table.append({"Model": name, "Caught": m["tp"], "False alarms": m["fp"],
+                      **{k.title(): f"{m[k]:.2%}" for k in ["precision","recall","f1","accuracy"]}})
+    st.dataframe(table, hide_index=True, width="stretch")
+    st.caption("Always predicting ordinary gives 95.88% accuracy and catches zero scams. Compare recall and false alarms together.")
+with notes:
+    st.subheader("Three ways to read the same posting")
+    st.markdown("""
+**XGBoost** combines 1,200 selected words and phrases with 20 writing-style features. TreeSHAP attributes its raw margin to individual features.
+
+**DistilBERT** encodes the opening of each posting. A logistic classifier learns from the pooled vocabulary scores. The encoder stays frozen, so it can miss evidence later in the text.
+
+**Blend** combines 75% XGBoost and 25% DistilBERT. We choose cutoffs on validation data using F2, which favors recall, aiming for at least 45% precision.
+
+**Evaluation limits** · We group similar openings across the 17,880 EMSCAD postings. These older ads and a reused test split cannot establish performance on new job boards. Treat flags as prompts for human review.
+""")
+    st.link_button("View training code on GitHub", "https://github.com/ryannakula/ScamShield")
+
