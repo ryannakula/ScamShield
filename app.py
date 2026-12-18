@@ -80,7 +80,7 @@ light = appearance.toggle("Light mode", value=False, help="Turn off for dark mod
 if light:
     st.html("""<style>
     html { background: #f4f7fc }
-    body { filter: invert(1) hue-rotate(180deg) }
+    [data-testid="stApp"], [data-baseweb="popover"], [role="tooltip"] { filter: invert(1) hue-rotate(180deg) }
     </style>""")
 st.title("ScamShield | Job fraud screening")
 st.write("Check a job offer or screen a CSV. Review flagged messages before taking action.")
