@@ -1,7 +1,7 @@
 """Compare the default and both outreach checks at the same fixed cutoff."""
 from field_test import Path, json, sys, split, read, matrix, booster, predict, vectorize, np, metrics, CUTOFF
 from assemble import digest
-from outreach import guarded, evidence, outreach_check
+from outreach import guarded, evidence, previous_outreach as outreach_check
 
 
 def compare(texts, y, raw):

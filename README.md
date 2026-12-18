@@ -8,11 +8,40 @@
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
 
+### New evaluation on 2,123 examples
+
+| Method | Caught | Missed | False alarms | Recall |
+|---|---:|---:|---:|---:|
+| Tree + full text | 37 / 97 | 60 | 32 / 2,026 | 38.1% |
+| Previous Outreach | 85 / 97 | 12 | 2 / 2,026 | 87.6% |
+| Current Outreach | 86 / 97 | 11 | 2 / 2,026 | 88.7% |
+
+The new check flagged one more reported scam and kept all previous detections. Both versions flagged the same two employer postings. The default for advertised vacancies remains Tree + full text. Historical Outreach results stayed at 97 of 161 scams caught and 57 false alarms. The underlying models and 0.3122 cutoff are unchanged.
+
+**Why the six earlier messages slipped through**
+
+| Earlier cases | What the previous rules missed | New evidence for review |
+|---|---|---|
+| UCLA 9 and Arizona e16b09ca3a4f6a4a | Instructions to contact someone by text were phrased indirectly | Remote research work, weekly pay and recruitment by text |
+| UCLA 17 | A student greeting and application link used unfamiliar pay wording | Remote research, weekly compensation and a click-to-apply request addressed to students |
+| UCLA 18 and 21 | Structured qualifications made the message resemble a vacancy | Remote research with weekly pay and a request for student ID or a class schedule |
+| UCLA 23 | An equipment task appeared after apparent acceptance | Onboarding language combined with urgent equipment pricing or ordering |
+
+All six were flagged on replay, moving the earlier sample from 31 to 37 of 37 with zero false alarms on 1,456 controls. These messages informed development. The new comparison above excludes them. A review flag alone cannot establish fraud.
+
+**New data and limits.** We selected job-related entries from [Brown University's Phish Bowl](https://it.brown.edu/alerts/phish-bowl), extracted message bodies, removed identifiable headers and filtered out warnings, short messages and ambiguous examples. One payroll-change request was excluded after initial scoring because it offered no job. Including it, the comparison was 85 versus 86 detections out of 98. The updated rules were fixed before scoring this batch.
+
+The final sample has 97 reported phishing messages, two messages labeled legitimate by Brown and 2,024 presumed genuine vacancies from 20 additional employer boards. We sampled up to 500 postings per board by hashed ID and rejected word-trigram cosine similarity of 0.62 or higher against prior corpora and earlier retained examples. Templates may still overlap. Only two genuine emails were available. The observed false-alarm rate mainly reflects public postings and the gain of one detection needs independent confirmation.
+
+[Scoring results](expanded_results.json) list counts per source in the order total, default flags, previous flags and current flags. The [hashed manifest](expanded_manifest.json) identifies retained items. [Collection code](expand.py) uses [Brown article slugs](brown_sources.json) and public Greenhouse feeds. Raw text stays local.
+
+### Previous 1,493-example evaluation
+
 | December 2026 expanded sample | Caught | Missed | False alarms | Recall |
 |---|---:|---:|---:|---:|
 | Tree + full text | 6 / 37 | 31 | 3 / 1,456 | 16.2% |
-| Previous Outreach | 30 / 37 | 7 | 0 / 1,456 | 81.1% |
-| Current Outreach | 31 / 37 | 6 | 0 / 1,456 | 83.8% |
+| Outreach v1 | 30 / 37 | 7 | 0 / 1,456 | 81.1% |
+| Outreach v2 | 31 / 37 | 6 | 0 / 1,456 | 83.8% |
 
 One additional Arizona message was caught. No previous detections were lost. The new rules check short messages for combinations of targeted selection, role, response and pay language. Structured ads and explicit warnings bypass the new rules. Existing scores and the 0.3122 cutoff remain in place. A flag calls for human review.
 
@@ -53,6 +82,8 @@ python field_test.py data --final
 python followup.py data
 python assemble.py data
 python outreach_audit.py data
+python expand.py data
+python expanded_audit.py data
 python verify_outreach.py
 ~~~
 

@@ -68,7 +68,7 @@ def guarded(raw, signals):
         return max(.8, raw)
     return raw
 
-def outreach_check(raw, text):
+def previous_outreach(raw, text):
     """Keep v1 decisions and escalate short, targeted offers with corroboration."""
     signals = evidence(text)
     matches, structured = signals
@@ -90,3 +90,32 @@ def outreach_check(raw, text):
     if role and pay and (action or re.search(r"\b(?:student|personal|research) assistant\b", s)):
         return max(.8, base), list(dict.fromkeys(matches + ["Weekly or daily earnings", "Assistant role or direct application"]))
     return base, matches
+
+
+def outreach_check(raw, text):
+    """Require a recruiting context and a corroborating request."""
+    score, matches = previous_outreach(raw, text)
+    s = " ".join(text.lower().replace("\u2019", "'").split())
+    if len(s.split()) > 450 or re.search(
+        r"\b(?:never|do not|don't|will not|won't|scams?|phishing|beware|fraudulent|avoid)\b", s
+    ):
+        return score, matches
+    remote = re.search(r"\b(?:remote(?:ly)?|work from home)\b", s)
+    research = re.search(r"\b(?:research (?:assistants?|associates?|aides?)|student researchers?)\b", s)
+    weekly = re.search(r"(?:\bpaid weekly|\bweekly (?:salary|pay|compensation)|\$\s*\d+(?:\s*\(usd\))?\s*(?:per week|weekly))\b", s)
+    extra = []
+    if research and remote and weekly:
+        if re.search(r"\b(?:via|by|send a) text message\b|\btext (?:the )?professor\b", s):
+            extra = ["Recruitment by text message"]
+        elif re.search(r"\b(?:send|submit|provide|forward)\b.{0,110}\b(?:student id|class schedule|student card)\b", s):
+            extra = ["Request for student documents"]
+        elif re.search(r"\bdear students?\b", s) and re.search(r"\bclick here\b.{0,55}\b(?:apply|application)\b", s):
+            extra = ["Direct application link"]
+        if extra:
+            extra += ["Remote research role", "Weekly pay"]
+    if (re.search(r"\b(?:assigned responsibilities|selected for the role|acknowledged for the role|new hire|onboarding)\b", s)
+            and re.search(r"\b(?:office supplies|office equipment|work equipment)\b", s)
+            and re.search(r"\b(?:pricing|purchase|order|buy)\b", s)
+            and re.search(r"\b(?:within (?:the|one|an) hour|immediately|right away)\b", s)):
+        extra += ["Urgent equipment task during onboarding"]
+    return (max(score, .8), matches + extra) if extra else (score, matches)

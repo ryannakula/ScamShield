@@ -7,6 +7,9 @@ app.selectbox[0].select("Shortlisted message").run()
 app.selectbox[1].select("Outreach check").run()
 assert any("Targeted offer" in m.value for m in app.markdown)
 assert len(app.metric) == 7
+assert any("2,123 new examples" in c.value for c in app.caption)
+app.selectbox[0].select("Research offer").run()
+assert any("Recruitment by text message" in m.value for m in app.markdown)
 app.selectbox[0].select("Custom text").run()
 assert app.info
 app.text_area[0].input("Work from home and pay a refundable deposit today.").run()
