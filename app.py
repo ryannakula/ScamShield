@@ -62,10 +62,10 @@ def contributions(values, shap):
             label += f" ({int(values[i])})"
         width = abs(value)*49/scale
         start = 50-width if value < 0 else 50
-        color = "#08786E" if value < 0 else "#BB521F"
+        color = "#5EEAD4" if value < 0 else "#FFAC75"
         bars.append(f"""<div style="display:grid;grid-template-columns:37% 42% 21%;align-items:center;margin:11px 0;font-size:14px">
         <span>{html.escape(label)}</span>
-        <div style="background:linear-gradient(90deg,#eef2ef 49.7%,#78928b 50%,#eef2ef 50.3%);border-radius:5px">
+        <div style="background:linear-gradient(90deg,#26374C 49.7%,#78928b 50%,#26374C 50.3%);border-radius:5px">
         <div style="margin-left:{start}%;width:{width}%;height:12px;background:{color};border-radius:3px"></div></div>
         <b style="text-align:right;color:{color}">{value:+.3f}</b></div>""")
     st.html("".join(bars))
@@ -73,7 +73,15 @@ def contributions(values, shap):
                "These effects describe the tree model only. They do not explain the language model.")
 
 
-st.caption("SCAMSHIELD   /   APPLIED NLP")
+brand, appearance = st.columns([3, 2], vertical_alignment="center")
+brand.caption("SCAMSHIELD   /   APPLIED NLP")
+light = appearance.toggle("Light mode", value=False, help="Turn off for dark mode.")
+# Transform the entire rendered palette, including canvas tables and floating menus.
+if light:
+    st.html("""<style>
+    html { background: #f4f7fc }
+    body { filter: invert(1) hue-rotate(180deg) }
+    </style>""")
 st.title("ScamShield | Job fraud screening")
 st.write("Check a job offer or screen a CSV. Review flagged messages before taking action.")
 review, batch, compare, external, notes = st.tabs(["Review a posting", "Batch review", "Compare models", "Fresh data", "How it works"])

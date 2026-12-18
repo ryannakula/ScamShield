@@ -15,6 +15,9 @@ assert app.info
 app.text_area[0].input("Work from home and pay a refundable deposit today.").run()
 assert not app.exception
 app.toggle[0].set_value(True).run()
+assert not app.exception and app.toggle[0].value
+app.toggle[0].set_value(False).run()
+app.toggle[1].set_value(True).run()
 app.slider[0].set_value(0).run()
 assert app.metric[0].value == "161"
 app.slider[0].set_value(100).run()
