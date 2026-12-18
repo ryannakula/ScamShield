@@ -16,13 +16,15 @@ new_models = ["Tree + full text", "Full text", "Tuned DistilBERT", "Tree + tuned
 for split in ("validation", "test"):
     report[split].update({k: experiment[split][k] for k in new_models})
 winner = experiment["candidate"]
-field = read("expanded_results.json")
+field = read("field4_results.json")
 mode = "Outreach check"
 report["validation"][mode] = {"cutoff": field["cutoff"]}
 report["test"][mode] = field["historical"]["after"]
 models = [winner, mode] + [k for k in report["validation"] if k not in (mode, winner)]
 examples = {
     "Custom text": "",
+    "Equipment paycheck": "A paycheck for office supplies is attached. Please make a mobile deposit today.",
+    "Interview code": "For your interview, reply with your Teams ID. Your accreditation code is SAMPLE.",
     "Research offer": "Remote research assistants get paid weekly. Contact us by text message for the job description.",
     "Shortlisted message": "You have been shortlisted for a remote assistant role. Visit our employment portal to accept the position.",
     "Deposit request": "Work from home! We are looking for an online assistant to process payments. Earn weekly cash. Contact us today and pay a refundable security deposit to receive your equipment.",
@@ -200,25 +202,29 @@ with external:
     st.subheader("Can the model recognize unsolicited offers?")
     fresh = field["fresh"]
     before, after = fresh["before"], fresh["after"]
+    st.write("**Retest after reviewing errors** · The first independent comparison caught 15 of 26 scams with both versions. We then added a rule for attached checks and mobile deposits. The results below reuse that sample.")
     positives = after["tp"] + after["fn"]
     controls = after["tn"] + after["fp"]
-    st.caption(f"{positives+controls:,} new examples from Brown University and {len(field['sources'])-2} employer boards")
+    st.caption(f"{positives+controls:,} examples from three university archives and {len(field['sources'])-3} employer boards")
     for col, label, key in zip(st.columns(3), ["Scams caught", "Missed scams", "False alarms"], ["tp","fn","fp"]):
         col.metric(label, after[key], delta=after[key]-before[key],
                    delta_color="normal" if key=="tp" else "inverse", border=True)
-    st.caption(f"Both Outreach versions reviewed the same {positives} reported scams and {controls:,} controls. Recall changed from {before['recall']:.1%} to {after['recall']:.1%}.")
+    st.caption(f"Both Outreach versions reviewed the same {positives} reported scams and {controls:,} controls. Previous recall {before['recall']:.1%} · Current recall {after['recall']:.1%}.")
+    count, _, prev, now = field["sources"]["MIT recruiting"]
+    st.write(f"**Recruiting emails** · Previous and current Outreach flagged {prev} and {now} of {count} presumed genuine messages forwarded through MIT.")
+    st.write(f"**Public vacancies** · Previous and current Outreach flagged {before['fp']-prev} and {after['fp']-now} of {controls-count:,} postings.")
     rows = []
     for name, group in [("Fresh sample",fresh),("Earlier sample (development)",field["earlier"]),("Historical EMSCAD",field["historical"])]:
-        for method, key in [(winner,"default"),("Previous Outreach","before"),(mode,"after")]:
+        for method, key in [(winner,"default"),("Previous Outreach","before"),("Before error review","locked"),("Current Outreach (retest)","after")]:
             m = group[key]
             rows.append({"Sample":name, "Method":method, "Caught":m["tp"], "Missed":m["fn"],
                          "False alarms":m["fp"],"Precision":f'{m["precision"]:.1%}',"Recall":f'{m["recall"]:.1%}'})
     st.dataframe(rows, hide_index=True, width="stretch")
     st.info("Use Outreach check for direct recruiting messages. For ordinary postings the default caught just as many historical scams with six fewer false alarms.")
-    with st.expander("What changed after the six misses?"):
-        st.write("Five remote research offers promised weekly pay. Two directed students to text someone, two requested student documents and one linked to an application. Another message gave a new recruit an hour to price office equipment.")
-        st.write("The updated rules flagged all six when retested. These messages informed the changes and are excluded from the fresh sample.")
-    st.markdown("""**Limits.** Brown University supplies archived phishing reports and a small number of legitimate messages. Most controls are public job ads presumed genuine. False alarms in real recruiting conversations may differ.
+    with st.expander("What changed after the 11 misses?"):
+        st.write("Nine previously missed scams were flagged on replay. The new rules combine requests for student or identity details, generic job offers, interview codes or assistant pay promises with specific actions.")
+        st.write("Two messages resembled normal introductions. One mentioned a resume review and one asked for a reply. The rules leave those cues alone. The earlier sample informed development.")
+    st.markdown("""**Limits.** This sample has fewer scams than the earlier one. The latest rule still needs independent testing. The reported scams come from Brown and Arizona. MIT forwards include campus recruitment events and hiring messages. Performance in private conversations may differ.
 
 [See sources, scoring rules and limitations](https://github.com/ryannakula/ScamShield#external-evaluation)""")
 with notes:

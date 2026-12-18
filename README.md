@@ -8,7 +8,37 @@
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
 
-### New evaluation on 2,123 examples
+### Recruiting email evaluation
+
+ScamShield opens in dark mode. Turn on **Light mode** at the top to switch the palette for your session. Choose **Outreach check** for direct messages. Try the equipment paycheck and interview code examples to see which cues affect a decision.
+
+| Evaluation on 3,593 examples | Scams caught | Missed | Recruiting emails flagged | Vacancy flags | Recall |
+|---|---:|---:|---:|---:|---:|
+| Tree + full text | 4 / 26 | 22 | 0 / 42 | 32 / 3,525 | 15.4% |
+| Previous Outreach | 15 / 26 | 11 | 0 / 42 | 7 / 3,525 | 57.7% |
+| Revised Outreach before error review | 15 / 26 | 11 | 0 / 42 | 7 / 3,525 | 57.7% |
+| Current Outreach after error review | 16 / 26 | 10 | 0 / 42 | 7 / 3,525 | 61.5% |
+
+**What changed on the new data?** The first comparison showed no improvement. After inspection, we added a rule for an attached check, a request to buy work supplies and mobile deposit instructions appearing together. This caught one more scam on replay. The additional detection needs confirmation on unseen data. The latest version kept every earlier detection. Both Outreach versions flagged the same seven public postings. Historical EMSCAD results stayed at 97 of 161 detected with 57 false alarms.
+
+**The 11 original misses.** These informed development on the previous 2,123 examples. The revised rules caught nine of them. Detection rose from 86 to 95 of 97 and false alarms stayed at two of 2,026. No model weights or cutoffs changed.
+
+| Cases | Evidence evaluated together | Outcome on replay |
+|---:|---|---|
+| 3 | Full name and year of study requested for a stipend or to see a job description | Flagged |
+| 3 | Generic beneficiary greeting, job offer and a direct application prompt | Flagged |
+| 1 | Interview code plus a request to reply with a messaging account ID | Flagged |
+| 1 | Government ID and Social Security number requested by email | Flagged |
+| 1 | Personal assistant pay promise, minimal hours and an application link | Flagged |
+| 2 | A resume review invitation and an alumni introduction asking for a reply | Still missed. Both resemble legitimate introductions. |
+
+**What counts as a recruiting email?** We used 42 actual forwards from the [MIT biology undergraduate archive](https://mailman.mit.edu/pipermail/bioundgrd/), including [recruiter outreach](https://mailman.mit.edu/pipermail/bioundgrd/2019-May/006479.html), hiring notices and invitations to campus events. These public messages are presumed genuine based on context. Sender identity was not independently verified. They do not represent private recruiter conversations. Zero flags on this small sample cannot guarantee zero false alarms.
+
+**Sampling.** The new batch also includes 15 [Brown alerts](https://it.brown.edu/alerts/phish-bowl), 11 [Arizona alerts](https://security.arizona.edu/phishing_alerts) and postings from 54 employer boards. We selected recruiting forwards by subject and recruiter language, removed identifiable headers, sampled up to 340 postings per board by hashed ID and required at least 25 words. We excluded four unrelated alerts before scoring. We rejected word-trigram cosine similarity at or above 0.62 against earlier texts and retained examples. Similar campaigns can remain. The larger sample includes fewer scams than the previous batch, and most controls are employer postings.
+
+See [collection inputs](field_sources.json), [hashed manifest](field4_manifest.json) and [paired results](field4_results.json). Source counts give total, default flags, previous flags and current flags. The locked column records the first comparison before the equipment rule. The public repo omits raw messages.
+
+### Earlier evaluation on 2,123 examples
 
 | Method | Caught | Missed | False alarms | Recall |
 |---|---:|---:|---:|---:|
@@ -84,6 +114,8 @@ python assemble.py data
 python outreach_audit.py data
 python expand.py data
 python expanded_audit.py data
+python collect_field.py data
+python audit_field.py data
 python verify_outreach.py
 ~~~
 

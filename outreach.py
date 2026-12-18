@@ -92,7 +92,7 @@ def previous_outreach(raw, text):
     return base, matches
 
 
-def outreach_check(raw, text):
+def research_outreach(raw, text):
     """Require a recruiting context and a corroborating request."""
     score, matches = previous_outreach(raw, text)
     s = " ".join(text.lower().replace("\u2019", "'").split())
@@ -119,3 +119,50 @@ def outreach_check(raw, text):
             and re.search(r"\b(?:within (?:the|one|an) hour|immediately|right away)\b", s)):
         extra += ["Urgent equipment task during onboarding"]
     return (max(score, .8), matches + extra) if extra else (score, matches)
+
+
+def locked_outreach(raw, text):
+    """Escalate corroborated requests, preserving the previous cutoff and rules."""
+    score, matches = research_outreach(raw, text)
+    s = " ".join(text.lower().replace("\u2019", "'").split())
+    # Keep warnings and routine vacancy descriptions out of the new rules.
+    if len(s.split()) > 800 or re.search(
+        r"\b(?:never|do not (?!miss)|don't|will not|won't|scams?|phishing|beware|fraudulent|avoid)\b", s
+    ):
+        return score, matches
+    extra = []
+    if (re.search(r"\b(?:ssn|social security number)\b", s)
+            and re.search(r"\b(?:state id|driver'?s? licen[cs]e|passport)\b", s)
+            and re.search(r"\b(?:submit|send|email|forward)\b.{0,130}\b(?:via|by|to)\b.{0,15}\be-?mail\b", s)):
+        extra.append("Identity documents and SSN requested by email")
+    if (re.search(r"\bdear beneficiary\b", s) and "job offer" in s
+            and re.search(r"\b(?:kindly|proceed)\b.{0,95}\bapply here\b", s)):
+        extra.append("Generic beneficiary greeting with direct application request")
+    if (re.search(r"\b(?:interview|shortlisted)\b", s)
+            and re.search(r"\b(?:accreditation|verification|identification) code\b", s)
+            and re.search(r"\breply\b.{0,90}\b(?:teams|skype|zoom)\b.{0,20}\b(?:id|username)\b", s)):
+        extra.append("Interview code and messaging account ID request")
+    if (re.search(r"\bfull name\b.{0,90}\byear of study\b", s)
+            and re.search(r"\b(?:send|submit|contact|include)\b.{0,145}\bfull name\b", s)
+            and (re.search(r"\b(?:weekly stipend|stipend.{0,20}weekly)\b", s)
+                 or re.search(r"\bto receive the job description\b", s))):
+        extra.append("Student details requested for stipend or job description")
+    if ("personal assistant" in s and re.search(r"\$\s*\d{2,}", s)
+            and re.search(r"\b(?:less than|under|only)\s+\d+\s+hours?\b", s)
+            and re.search(r"\b(?:follow|click)\s+(?:the|this) link\b", s)):
+        extra.append("Assistant pay promise with minimal hours and application link")
+    return (max(score, .8), matches + extra) if extra else (score, matches)
+
+
+def outreach_check(raw, text):
+    """Post-audit follow-up for checks sent as attachments to buy supplies."""
+    score, matches = locked_outreach(raw, text)
+    s = " ".join(text.lower().split())
+    if (len(s.split()) <= 450
+            and not re.search(r"\b(?:never|do not|don't|won't|will not|avoid|beware|scams?|phishing|fraudulent)\b", s)
+            and re.search(r"\b(?:paycheck|paycheque|check|cheque)\b", s)
+            and re.search(r"\b(?:attached|attachment|pdf)\b", s)
+            and re.search(r"\b(?:office supplies|work equipment|office equipment)\b", s)
+            and re.search(r"\b(?:mobile deposit|mobile check deposit|deposit.{0,35}banking app)\b", s)):
+        return max(score, .8), matches + ["Attached check for supplies with mobile deposit instructions"]
+    return score, matches

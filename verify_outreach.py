@@ -73,3 +73,35 @@ for msg in [
 ]:
     assert outreach_check(.1,msg)[0] == .1
 print("Expanded paired comparison and cue combinations passed")
+
+latest = json.loads(Path("field4_results.json").read_text())
+sample = json.loads(Path("field4_manifest.json").read_text())
+ids = {r[2] for r in sample}
+assert len(ids) == len(sample) == 3593
+assert not ids.intersection(hashes | {r[2] for r in manifest})
+assert latest["sources"]["MIT recruiting"] == [42,0,0,0]
+for name in ("fresh","historical","earlier"):
+    group = latest[name]
+    assert group["added"]["fp"] == group["removed"]["tp"] == 0
+    assert group["before"]["fp"] == group["after"]["fp"] == group["locked"]["fp"]
+assert latest["earlier"]["added"]["tp"] == 9
+assert latest["fresh"]["locked"]["tp"] == 15
+assert latest["fresh"]["after"]["tp"] == 16
+for msg in [
+    "Submit your state ID and SSN via email.",
+    "Dear beneficiary, to proceed with this job offer kindly apply here.",
+    "For your interview, reply with your Teams ID. Your accreditation code is SAMPLE.",
+    "Submit your full name and year of study to receive the job description.",
+    "The attached paycheck covers office equipment. Make a mobile deposit.",
+    "Personal assistant needed for only 2 hours. Earn $350. Follow this link."
+]:
+    assert outreach_check(.1,msg)[0] == .8, msg
+for msg in [
+    "We reviewed your resume and would like to schedule a Teams interview.",
+    "I found your resume through the university. Please get back to me.",
+    "We never send an attached paycheck for office supplies for mobile deposit.",
+    "The attached PDF explains the mobile deposit policy.",
+    "Our internship provides a weekly stipend."
+]:
+    assert outreach_check(.1,msg)[0] == .1, msg
+print("Recruiting mail, prior misses and false-alarm regressions passed")
