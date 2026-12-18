@@ -16,7 +16,11 @@ new_models = ["Tree + full text", "Full text", "Tuned DistilBERT", "Tree + tuned
 for split in ("validation", "test"):
     report[split].update({k: experiment[split][k] for k in new_models})
 winner = experiment["candidate"]
-models = list(report["validation"])
+field = read("followup.json")
+mode = "Outreach check"
+report["validation"][mode] = {"cutoff": field["cutoff"]}
+report["test"][mode] = field["historical"]["after"]
+models = [winner, mode] + [k for k in report["validation"] if k not in (mode, winner)]
 examples = {
     "Deposit request": "Work from home! We are looking for an online assistant to process payments. Earn weekly cash. Contact us today and pay a refundable security deposit to receive your equipment.",
     "Data analyst": "We are hiring a data analyst to join our analytics team. You will write SQL queries, build dashboards and work with product managers to evaluate customer experiments. Apply through our careers portal.",
@@ -70,15 +74,16 @@ def contributions(values, shap):
 st.caption("SCAMSHIELD   /   APPLIED NLP")
 st.title("Job posting review lab")
 st.write("Explore a job description, inspect the evidence and see where the models make mistakes.")
-review, compare, notes = st.tabs(["Review a posting", "Compare models", "How it works"])
+review, compare, external, notes = st.tabs(["Review a posting", "Compare models", "Fresh data", "How it works"])
 with review:
     left, right = st.columns([1, 1.1], gap="large")
     with left:
         sample = st.selectbox("Try an example", list(examples))
         text = st.text_area("Job description", examples[sample], key=sample, height=190, max_chars=20000)
         st.caption("Use public text only. The app processes input on the server. Remove personal and confidential details.")
+        st.caption("Reviewing an unsolicited message? Select Outreach check below.")
         choice = st.selectbox("Scoring model", models, index=models.index(winner))
-        if choice in ("Full text", "Tree + full text"):
+        if choice in ("Full text", "Tree + full text", mode):
             st.caption("Uses words and phrases throughout the description. Tree + full text combines 60% XGBoost and 40% text score.")
         elif choice != "XGBoost":
             limit = 32 if choice in new_models else 24
@@ -91,11 +96,22 @@ with review:
             scores, shap, values = explain(load_tree(), [text])
             score = float(scores[0])
             selected = choice
-            if choice in ("Full text", "Tree + full text"):
+            if choice in ("Full text", "Tree + full text", mode):
                 from lexical import vectorize, predict
                 full = float(predict(vectorize([text]), read("lexical.json"))[0])
                 score = full if choice == "Full text" else .6*score+.4*full
                 st.caption(f"XGBoost {scores[0]:.3f} · Full text {full:.3f}")
+                if choice == mode:
+                    from outreach import evidence, guarded
+                    signals = evidence(text)
+                    raw = float(score)
+                    score = guarded(raw, signals)
+                    st.write("**Outreach cues**")
+                    st.write(" · ".join(signals[0]) or "No matching cues")
+                    reason = ("Multiple cues raised the review score." if score > raw else
+                              "Structured vacancy language lowered the score." if score < raw else
+                              "No adjustment applied.")
+                    st.caption(f"Base score {raw:.3f}. {reason} These rules are separate from TreeSHAP.")
             elif choice != "XGBoost":
                 try:
                     with st.spinner("Reading the opening with DistilBERT…"):
@@ -136,7 +152,7 @@ with compare:
     simulate = st.toggle("Experiment with a different threshold")
     if simulate:
         threshold = st.slider("Review cutoff (%)", 0, 100, round(default*100))
-        row = read("tuned_curves.json" if model in new_models else "curves.json")[model][threshold]
+        row = field["curve"][threshold] if model == mode else read("tuned_curves.json" if model in new_models else "curves.json")[model][threshold]
         st.caption("This simulation leaves the deployed threshold unchanged.")
     else:
         st.caption(f"Validation-selected cutoff {default:.4f}")
@@ -151,6 +167,26 @@ with compare:
                       **{k.title(): f"{m[k]:.2%}" for k in ["precision","recall","f1","accuracy"]}})
     st.dataframe(table, hide_index=True, width="stretch")
     st.caption("Always predicting ordinary gives 95.88% accuracy and catches zero scams. Compare recall and false alarms together.")
+with external:
+    st.subheader("Can the model recognize unsolicited offers?")
+    st.caption("December 2026 evaluation · 13 university job-phishing alerts and 208 employer postings from nine boards")
+    fresh = field["fresh"]
+    before, after = fresh["before"], fresh["after"]
+    for col, label, key in zip(st.columns(3), ["Scams caught", "Missed scams", "False alarms"], ["tp","fn","fp"]):
+        col.metric(label, after[key], delta=after[key]-before[key],
+                   delta_color="normal" if key=="tp" else "inverse", border=True)
+    st.caption("Changes compare Outreach check with the default Tree + full text model.")
+    rows = []
+    for name, group in [("Fresh sample",fresh),("Earlier pilot",field["first"]),("Historical EMSCAD",field["historical"])]:
+        for method, key in [(winner,"before"),(mode,"after")]:
+            m = group[key]
+            rows.append({"Sample":name, "Method":method, "Caught":m["tp"], "Missed":m["fn"],
+                         "False alarms":m["fp"],"Precision":f'{m["precision"]:.1%}',"Recall":f'{m["recall"]:.1%}'})
+    st.dataframe(rows, hide_index=True, width="stretch")
+    st.info("Use Outreach check for direct recruiting messages. For ordinary postings the default caught just as many historical scams with six fewer false alarms.")
+    st.markdown("""**Read this as a stress test.** University of Arizona alerts supply the positive examples. Employer boards supply presumed ordinary postings. Writing style and source can influence the result. Only 13 scams were in the fresh sample, so one case changes recall by 7.7 percentage points. The earlier pilot informed rule changes.
+    
+[See sources, scoring rules and limitations](https://github.com/ryannakula/ScamShield#external-evaluation)""")
 with notes:
     st.subheader("How the models read a posting")
     st.markdown("""

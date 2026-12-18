@@ -4,6 +4,40 @@
 
 **[Download the offline demo](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)**, extract it and open **index.html**. Paste a job description or try the fee disclaimer example. All predictions run locally in your browser.
 
+## External evaluation
+
+In the [live app](https://scamshield-ryannakula.streamlit.app/), choose **Outreach check** for unsolicited recruiting messages. **Fresh data** compares it with the default. The offline demo still runs the original XGBoost model.
+
+| December 2026 follow-up | Scams caught | Missed | False alarms | Precision | Recall |
+|---|---:|---:|---:|---:|---:|
+| Tree + full text | 2 / 13 | 11 | 2 / 208 | 50.0% | 15.4% |
+| Outreach check | 8 / 13 | 5 | 1 / 208 | 88.9% | 61.5% |
+
+**Why keep both?** On the historical EMSCAD test the two methods caught 97 of 161 scams each, but outreach raised 57 false alarms versus 51. Tree + full text stays the default for ordinary vacancies.
+
+**What changed.** This is a rule adjustment on top of existing scores. It checks combinations of pay promises, direct solicitation, personal details, contact requests and money transfers. It ignores locally negated phrases and avoids counting a phone number twice. Strong combinations can raise the score to 0.8. For structured vacancies with weak scores below 0.5, the rule multiplies the score by 0.6 unless the higher-priority rule fires. Neither adjustment is a probability. The review cutoff remains 0.3122. TreeSHAP explains only the tree component.
+
+### Where the examples came from
+
+- Development used [VCU Phishing Net](https://blogs.vcu.edu/phishing/) and Zoox. An exploratory check against [UVic Phish Bowl](https://onlineacademiccommunity.uvic.ca/phishbowl/), Palantir and Duolingo revealed that warning language triggered false alarms. Remote OK posts had unknown labels and were excluded from the labeled comparison.
+- The first [Arizona alert](https://security.arizona.edu/phishing_alerts) batch used the job title query. The initial approach caught 18 of 28 with two false alarms on 134 employer posts. After inspecting errors, the revised rules caught 22 with zero false alarms on that same batch. Treat it as development evidence.
+- The follow-up searched Arizona alerts for assistant, employment and opportunity. It used different postings from nine boards spanning Blue Bottle Coffee, Figma, Glossier, GoodLeap, Job&Talent, Robinhood, Sweetgreen, The Black Tux and Twitch. [Source counts and hashed manifest](followup.json) list retained examples. Source arrays give total, baseline flags and outreach flags.
+- We removed email headers and security commentary where identifiable, filtered short texts, screened for word-trigram overlap at Jaccard 0.45 and excluded high TF-IDF similarity (0.85 or higher) to prior corpora. This reduces duplication without guaranteeing unique campaigns.
+
+**Limits.** These are newly collected examples including historical alerts. University phishing alerts are positive proxies and employer postings are presumed genuine. Source and class are confounded. The follow-up shares the Arizona archive with the pilot, and one board accounts for half the controls. One additional scam changes recall by 7.7 points. These results cannot establish a general improvement across job boards.
+
+### Repeat the evaluation
+
+After running the training pipeline below, run the following in order. Public feeds change, so exact reproduction needs the original local snapshots. Codes, source IDs, hashes and aggregate counts are included instead of private message text. The [initial experiment](external_results.json) and [first Arizona comparison](field_results.json) preserve earlier failures.
+
+~~~sh
+python external_data.py data
+python audit.py data --final
+python field_test.py data --final
+python followup.py data
+python verify_outreach.py
+~~~
+
 ## Fine-tuning and model selection
 
 **The new dashboard default catches 26 more scams with 12 fewer false alarms** than the former Blend on the same 3,904 historical test ads. It combines 60% XGBoost with 40% logistic regression on full-description hashed word unigrams and bigrams. The tuned transformer remains selectable. The best result came from the full-description features.
@@ -47,7 +81,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ~~~
 
-- **Review a posting** compares eight model configurations. TreeSHAP explains the XGBoost component only. Its signed feature contributions plus the base value reproduce the raw margin. The original HTML demo instead uses branch averages.
+- **Review a posting** compares nine model configurations. TreeSHAP explains the XGBoost component only. Its signed feature contributions plus the base value reproduce the raw margin. The original HTML demo instead uses branch averages.
 - **Compare models** lets you change the cutoff and explore false alarms versus missed scams on the same 3,904 test descriptions. The slider uses aggregated counts. It never changes the deployed threshold.
 - **How it works** summarizes model inputs, validation and limitations. The Streamlit server receives submitted text. Use public examples without personal data.
 
