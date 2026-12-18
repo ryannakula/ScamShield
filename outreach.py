@@ -67,3 +67,26 @@ def guarded(raw, signals):
     if (priority(matches) and distinct) or {"Direct solicitation", "Casual work offer"} <= set(matches):
         return max(.8, raw)
     return raw
+
+def outreach_check(raw, text):
+    """Keep v1 decisions and escalate short, targeted offers with corroboration."""
+    signals = evidence(text)
+    matches, structured = signals
+    base = guarded(raw, signals)
+    s = " ".join(text.lower().replace("\u2019", "'").split())
+    if structured or len(s.split()) > 320 or re.search(
+        r"\b(?:never|do not|don't|will not|won't|scams?|phishing|beware|fraudulent)\b", s
+    ):
+        return base, matches
+    targeted = re.search(
+        r"\b(?:you (?:have been|were|are)|you've been) (?:recommended|selected|shortlisted|approved|chosen|assigned|pre-?approved)"
+        r"|\b(?:offer(?:ing)? you (?:a|the) (?:job|position|role|remote|part.time|personal assistant)|job offer.{0,36}approved|accept (?:a|the|your) (?:job|position)|reached out to you earlier)\b", s)
+    role = re.search(r"\b(?:assistants?|internships?|remote|work from home|part[ -]time|freelance|student employment|flexible hours)\b", s)
+    action = re.search(r"\b(?:reply|respond|contact (?:me|us)|send (?:me|your)|text me|visit .{0,25}portal|accept (?:a|the|your) (?:job|position))\b", s)
+    pay = "Weekly or daily earnings" in matches or re.search(
+        r"\b(?:paid|pay|salary|earn|compensation)\b.{0,30}\$\s*\d.{0,35}\b(?:weekly|week|daily|day)\b", s)
+    if targeted and (role or (action and re.search(r"\b(?:job|employment|position)\b", s))):
+        return max(.8, base), matches + ["Targeted offer or selection", "Flexible role" if role else "Direct response requested"]
+    if role and pay and (action or re.search(r"\b(?:student|personal|research) assistant\b", s)):
+        return max(.8, base), list(dict.fromkeys(matches + ["Weekly or daily earnings", "Assistant role or direct application"]))
+    return base, matches

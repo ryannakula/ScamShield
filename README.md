@@ -2,11 +2,27 @@
 
 **[Launch the live Streamlit dashboard](https://scamshield-ryannakula.streamlit.app/)** · Try a posting, inspect TreeSHAP contributions or compare model thresholds.
 
-**[Download the offline demo](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)**, extract it and open **index.html**. Paste a job description or try the fee disclaimer example. All predictions run locally in your browser.
+**[Download the full project](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)** and extract it. On Windows with Python 3.12 and the Python launcher installed, open **Start-ScamShield.cmd**. It sets up a virtual environment and starts Streamlit locally. Other platforms can use the commands below. Internet access is needed for installation and the first DistilBERT download. Use app.py for all nine scoring options.
 
 ## External evaluation
 
-In the [live app](https://scamshield-ryannakula.streamlit.app/), choose **Outreach check** for unsolicited recruiting messages. **Fresh data** compares it with the default. The offline demo still runs the original XGBoost model.
+Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
+
+| December 2026 expanded sample | Caught | Missed | False alarms | Recall |
+|---|---:|---:|---:|---:|
+| Tree + full text | 6 / 37 | 31 | 3 / 1,456 | 16.2% |
+| Previous Outreach | 30 / 37 | 7 | 0 / 1,456 | 81.1% |
+| Current Outreach | 31 / 37 | 6 | 0 / 1,456 | 83.8% |
+
+One additional Arizona message was caught. No previous detections were lost. The new rules check short messages for combinations of targeted selection, role, response and pay language. Structured ads and explicit warnings bypass the new rules. Existing scores and the 0.3122 cutoff remain in place. A flag calls for human review.
+
+**How strong is the evidence?** The sample includes 20 [UCLA alerts](sources_ucla.json), 17 [Arizona alerts](https://security.arizona.edu/phishing_alerts) and presumed genuine vacancies from 17 employer boards. Public ads differ from legitimate direct messages, so zero observed false alarms cannot predict inbox performance. Only 37 positives means one case moves recall by 2.7 percentage points. The first revision added one historical false alarm. We narrowed generic offer language and reran both sets. Treat this comparison as exploratory. Both Outreach versions caught 97 of 161 historical scams with 57 false alarms on 3,743 controls.
+
+We reviewed the boundaries of quoted messages, removed identifiable alert commentary and filtered texts shorter than 25 words. We sampled up to 180 jobs per Greenhouse board by hashed ID. We rejected hashed word-trigram cosine similarities of 0.62 or higher against prior corpora or earlier retained examples. Similar campaigns may remain. [Source counts and scores](outreach_results.json) give total, default flags, previous flags and current flags per source. [Manifest](outreach_manifest.json) records source, key and SHA-256 of cleaned text. Raw messages stay local.
+
+### Earlier 221-example evaluation
+
+The earlier sample informed the new rules. The following table uses the previous Outreach version.
 
 | December 2026 follow-up | Scams caught | Missed | False alarms | Precision | Recall |
 |---|---:|---:|---:|---:|---:|
@@ -35,6 +51,8 @@ python external_data.py data
 python audit.py data --final
 python field_test.py data --final
 python followup.py data
+python assemble.py data
+python outreach_audit.py data
 python verify_outreach.py
 ~~~
 
@@ -72,7 +90,7 @@ The default still missed 64 scams. Select Hybrid for a more conservative alterna
 
 [Validation and test results](comparison.json) · [Dashboard source](app.py) · [Training pipeline](contextual.py)
 
-The blend missed 90 scams. The small gain on this reused test split needs independent confirmation. The offline HTML demo still uses XGBoost only.
+The blend missed 90 scams. The small gain on this reused test split needs independent confirmation.
 
 Run the dashboard locally with Python 3.12 from the repository root.
 
@@ -81,7 +99,7 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ~~~
 
-- **Review a posting** compares nine model configurations. TreeSHAP explains the XGBoost component only. Its signed feature contributions plus the base value reproduce the raw margin. The original HTML demo instead uses branch averages.
+- **Review a posting** compares nine model configurations. TreeSHAP explains the XGBoost component only. Its signed feature contributions plus the base value reproduce the raw margin. The legacy HTML viewer instead uses branch averages.
 - **Compare models** lets you change the cutoff and explore false alarms versus missed scams on the same 3,904 test descriptions. The slider uses aggregated counts. It never changes the deployed threshold.
 - **How it works** summarizes model inputs, validation and limitations. The Streamlit server receives submitted text. Use public examples without personal data.
 
@@ -109,7 +127,7 @@ The selected model still missed **94 scams**. Predicting every job as ordinary w
 - **Writing style.** Add 20 numeric features for word counts, diversity, mean length, punctuation, uppercase text, links, currency and language about payments, contact and urgency. Keyword patterns count substring matches and can misread negation.
 - **Models.** Compare 100 balanced bootstrap trees (depth 14) with 180 boosted trees (depth 5, positive weight 5). Both receive the same 1,220 features. The archived SVM uses TF-IDF and its original F1 cutoff, so this comparison measures the whole pipeline.
 - **Selection.** For each tree model, maximize validation F2 among thresholds reaching 45% precision. F2 emphasizes recall. XGBoost won with 34.46% versus 29.41% for Random Forest. Its cutoff was 0.35662. Precision on future data can be lower.
-- **Explanations.** The demo computes a score minus the cutoff. Each split contributes the change from an equal-weight average of its child nodes to the chosen child. The four strongest changes per direction are displayed in raw log-odds units. These are path-based heuristics, not calibrated probabilities or causal effects.
+- **Explanations.** The legacy HTML viewer computes a score minus the cutoff. Each split contributes the change from an equal-weight average of its child nodes to the chosen child. The four strongest changes per direction are displayed in raw log-odds units. These are path-based heuristics, not calibrated probabilities or causal effects.
 
 ## Data and evaluation
 
@@ -141,6 +159,6 @@ node verify.cjs check.jsonl
 
 The contextual training command exports head.json, comparison.json and the threshold counts in curves.json. Keep the data folder private. Run verify_app.py with network access for the first encoder download or set SCAMSHIELD_CACHE to the data folder.
 
-The first training command regenerates baseline.json. The second trains both tree models and builds results.json and the self-contained index.html from template.html. The optional check.jsonl contains job text and Python margins. Keep it local. Omit that argument to skip exporting examples. The Node.js check compares 3,904 JavaScript predictions and rounded margins with Python. Without a file argument it runs quick demo checks.
+The first training command regenerates baseline.json. The second trains both tree models and builds results.json and the self-contained index.html from template.html. The optional check.jsonl contains job text and Python margins. Keep it local. Omit that argument to skip exporting examples. The Node.js check compares 3,904 JavaScript predictions and rounded margins with Python. Without a file argument it runs quick export checks.
 
 The original synthetic Naive Bayes implementation remains in model.py with train.csv and test.csv for study.

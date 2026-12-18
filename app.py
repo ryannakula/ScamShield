@@ -16,16 +16,17 @@ new_models = ["Tree + full text", "Full text", "Tuned DistilBERT", "Tree + tuned
 for split in ("validation", "test"):
     report[split].update({k: experiment[split][k] for k in new_models})
 winner = experiment["candidate"]
-field = read("followup.json")
+field = read("outreach_results.json")
 mode = "Outreach check"
 report["validation"][mode] = {"cutoff": field["cutoff"]}
 report["test"][mode] = field["historical"]["after"]
 models = [winner, mode] + [k for k in report["validation"] if k not in (mode, winner)]
 examples = {
+    "Custom text": "",
+    "Shortlisted message": "You have been shortlisted for a remote assistant role. Visit our employment portal to accept the position.",
     "Deposit request": "Work from home! We are looking for an online assistant to process payments. Earn weekly cash. Contact us today and pay a refundable security deposit to receive your equipment.",
     "Data analyst": "We are hiring a data analyst to join our analytics team. You will write SQL queries, build dashboards and work with product managers to evaluate customer experiments. Apply through our careers portal.",
     "Fee disclaimer": "No registration fee is charged to candidates.",
-    "Custom text": "",
 }
 
 
@@ -72,14 +73,14 @@ def contributions(values, shap):
 
 
 st.caption("SCAMSHIELD   /   APPLIED NLP")
-st.title("Job posting review lab")
-st.write("Explore a job description, inspect the evidence and see where the models make mistakes.")
-review, compare, external, notes = st.tabs(["Review a posting", "Compare models", "Fresh data", "How it works"])
+st.title("ScamShield | Job fraud screening")
+st.write("Check a job offer or screen a CSV. Review flagged messages before taking action.")
+review, batch, compare, external, notes = st.tabs(["Review a posting", "Batch review", "Compare models", "Fresh data", "How it works"])
 with review:
     left, right = st.columns([1, 1.1], gap="large")
     with left:
-        sample = st.selectbox("Try an example", list(examples))
-        text = st.text_area("Job description", examples[sample], key=sample, height=190, max_chars=20000)
+        sample = st.selectbox("Message or example", list(examples))
+        text = st.text_area("Job description or message", examples[sample], key=sample, height=190, max_chars=20000)
         st.caption("Use public text only. The app processes input on the server. Remove personal and confidential details.")
         st.caption("Reviewing an unsolicited message? Select Outreach check below.")
         choice = st.selectbox("Scoring model", models, index=models.index(winner))
@@ -102,12 +103,11 @@ with review:
                 score = full if choice == "Full text" else .6*score+.4*full
                 st.caption(f"XGBoost {scores[0]:.3f} · Full text {full:.3f}")
                 if choice == mode:
-                    from outreach import evidence, guarded
-                    signals = evidence(text)
+                    from outreach import outreach_check
                     raw = float(score)
-                    score = guarded(raw, signals)
+                    score, matches = outreach_check(raw, text)
                     st.write("**Outreach cues**")
-                    st.write(" · ".join(signals[0]) or "No matching cues")
+                    st.write(" · ".join(matches) or "No matching cues")
                     reason = ("Multiple cues raised the review score." if score > raw else
                               "Structured vacancy language lowered the score." if score < raw else
                               "No adjustment applied.")
@@ -140,6 +140,26 @@ with review:
                 st.caption(f"Score {score:.3f} · Cutoff {cutoff:.3f} · Scores are not calibrated fraud probabilities.")
             contributions(values[0], shap[0])
 
+with batch:
+    import csv
+    from batch_review import screen
+
+    st.subheader("Screen up to 250 messages")
+    st.write("Upload a UTF-8 CSV with one column named text. Quote messages containing commas. Remove personal or confidential information before uploading to the server.")
+    method = st.radio("Type of text", [winner, mode], horizontal=True,
+                      help="Use Outreach check for unsolicited messages and Tree + full text for ordinary vacancies.")
+    upload = st.file_uploader("CSV up to 2 MB", type="csv")
+    if upload is not None:
+        try:
+            results, export = screen(upload.getvalue(), load_tree(), method == mode, report["validation"][method]["cutoff"])
+        except (ValueError, csv.Error) as exc:
+            st.error(str(exc))
+        else:
+            st.write(f"**{sum(r['review'] for r in results)} of {len(results)} flagged** for human review. Row numbers start at 1 after the header.")
+            st.dataframe(results, hide_index=True, width="stretch")
+            st.download_button("Download results", export, "scamshield-results.csv", "text/csv")
+            st.caption("The report omits submitted text. A low score does not establish legitimacy.")
+
 with compare:
     old = report["test"]["Blend"]
     new = report["test"][experiment["candidate"]]
@@ -169,23 +189,23 @@ with compare:
     st.caption("Always predicting ordinary gives 95.88% accuracy and catches zero scams. Compare recall and false alarms together.")
 with external:
     st.subheader("Can the model recognize unsolicited offers?")
-    st.caption("December 2026 evaluation · 13 university job-phishing alerts and 208 employer postings from nine boards")
+    st.caption("December 2026 evaluation · 1,493 examples from two university archives and 17 employer boards")
     fresh = field["fresh"]
     before, after = fresh["before"], fresh["after"]
     for col, label, key in zip(st.columns(3), ["Scams caught", "Missed scams", "False alarms"], ["tp","fn","fp"]):
         col.metric(label, after[key], delta=after[key]-before[key],
                    delta_color="normal" if key=="tp" else "inverse", border=True)
-    st.caption("Changes compare Outreach check with the default Tree + full text model.")
+    st.caption("Changes compare the current and previous Outreach check on the same 37 reported scams and 1,456 employer postings.")
     rows = []
-    for name, group in [("Fresh sample",fresh),("Earlier pilot",field["first"]),("Historical EMSCAD",field["historical"])]:
-        for method, key in [(winner,"before"),(mode,"after")]:
+    for name, group in [("Fresh sample",fresh),("Historical EMSCAD",field["historical"])]:
+        for method, key in [(winner,"default"),("Previous Outreach","before"),(mode,"after")]:
             m = group[key]
             rows.append({"Sample":name, "Method":method, "Caught":m["tp"], "Missed":m["fn"],
                          "False alarms":m["fp"],"Precision":f'{m["precision"]:.1%}',"Recall":f'{m["recall"]:.1%}'})
     st.dataframe(rows, hide_index=True, width="stretch")
     st.info("Use Outreach check for direct recruiting messages. For ordinary postings the default caught just as many historical scams with six fewer false alarms.")
-    st.markdown("""**Read this as a stress test.** University of Arizona alerts supply the positive examples. Employer boards supply presumed ordinary postings. Writing style and source can influence the result. Only 13 scams were in the fresh sample, so one case changes recall by 7.7 percentage points. The earlier pilot informed rule changes.
-    
+    st.markdown("""**Read this as a stress test.** UCLA and University of Arizona alerts supply reported scams. The controls are public vacancies presumed genuine. Legitimate recruiter messages could trigger more flags. One scam changes recall by 2.7 percentage points. The historical split informed rule revisions.
+
 [See sources, scoring rules and limitations](https://github.com/ryannakula/ScamShield#external-evaluation)""")
 with notes:
     st.subheader("How the models read a posting")

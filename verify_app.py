@@ -2,6 +2,10 @@ from streamlit.testing.v1 import AppTest
 
 app = AppTest.from_file("app.py", default_timeout=120).run()
 assert not app.exception, app.exception
+assert any(t.label == "Batch review" for t in app.tabs)
+app.selectbox[0].select("Shortlisted message").run()
+app.selectbox[1].select("Outreach check").run()
+assert any("Targeted offer" in m.value for m in app.markdown)
 assert len(app.metric) == 7
 app.selectbox[0].select("Custom text").run()
 assert app.info
