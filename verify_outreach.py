@@ -105,3 +105,24 @@ for msg in [
 ]:
     assert outreach_check(.1,msg)[0] == .1, msg
 print("Recruiting mail, prior misses and false-alarm regressions passed")
+
+screening = json.loads(Path("screening_results.json").read_text())
+entries = json.loads(Path("screening_manifest.json").read_text())
+new_hashes = {row[2] for row in entries}
+assert len(new_hashes) == len(entries) == 5209
+assert new_hashes.isdisjoint(ids | hashes | {row[2] for row in manifest})
+assert screening["sources"]["MIT recruiting"] == [191, 0, 6, 6]
+for sample_name in ("fresh", "earlier", "historical"):
+    group = screening[sample_name]
+    assert group["added"]["fp"] == group["removed"]["tp"] == 0
+assert screening["earlier"]["added"]["tp"] == 5
+assert screening["fresh"]["after"]["tp"] == 21
+assert screening["fresh"]["after"]["fp"] == 66
+for message in [
+    "Do you have time to tutor my daughter? What is your hourly rate?",
+    "Never send your passport and date of birth by email.",
+    "Please check the tutoring schedule for next week.",
+]:
+    assert outreach_check(.1, message)[0] == .1
+assert outreach_check(.1, "Send your passport and date of birth by email.")[0] == .8
+print("Verified 5209 hashes, paired decisions and recruiting email counts")

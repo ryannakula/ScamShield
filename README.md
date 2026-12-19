@@ -8,7 +8,24 @@
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
 
-### Recruiting email evaluation
+### Fresh evaluation on 5,209 examples
+
+| Outreach check | Scams caught | Missed | Recall | Recruiting emails flagged | Public vacancies flagged |
+|---|---:|---:|---:|---:|---:|
+| Previous | 21 / 30 | 9 | 70.0% | 6 / 191 | 60 / 4,988 |
+| Current | 21 / 30 | 9 | 70.0% | 6 / 191 | 60 / 4,988 |
+
+Both versions made the same decisions on the fresh sample at the 0.3122 cutoff. Of 87 flags, 21 were reported scams (24.1% precision). New York City listings accounted for 59 of the 66 presumed false alarms. The other employer boards accounted for one. Use flags to prioritize human review.
+
+**Analysis of the ten earlier misses.** Six were tutoring inquiries. Two involved third-party payment or a caregiver arranging a total quote. The revised rules flagged those two, a request for birth date and identity documents by email, a remote research offer requiring a resume and working number for details, and a proposal to represent a company that withheld its purpose. Four tutoring inquiries about availability, referrals or rates and a brief remote hiring ad still fell below the cutoff.
+
+On that development sample, detections rose from 16 to 21 of 26 and false alarms held at 7 of 3,567. On historical EMSCAD both versions caught 97 of 161 with 57 false alarms. The first result measures replay of examples used to develop the rules. The fresh test showed no detection gain.
+
+**Sources and limits.** The new test contains 10 Ohio University reports, nine Mount Holyoke reports and 11 Syracuse reports. It includes 191 previously unused public recruiting forwards selected for hiring and outreach language, up from 42 in the earlier sample. They include hiring teams and university labs. We inferred legitimacy from the archive and lack independent sender verification. Private recruiter conversations may differ. [MIT archive](https://mailman.mit.edu/pipermail/bioundgrd/) · [Syracuse Phish Bowl](https://its.syr.edu/phishbowl/) · [Article and message identifiers](screening_sources.json)
+
+We included 1,069 NYC descriptions and 3,919 postings from 80 employer boards. We sampled up to 500 jobs per board, required 25 words and rejected hashed word-trigram cosine similarity of 0.62 or higher against earlier corpora and retained texts. Similar campaigns can remain. Source arrays give total, default flags, previous Outreach flags and current Outreach flags. [NYC Open Data](https://data.cityofnewyork.us/widgets/kpav-sd4t) · [Metrics](screening_results.json) · [Text hashes](screening_manifest.json)
+
+### Earlier recruiting email evaluation
 
 ScamShield opens in dark mode. Turn on **Light mode** at the top to switch the palette for your session. Choose **Outreach check** for direct messages. Try the equipment paycheck and interview code examples to see which cues affect a decision.
 
@@ -116,6 +133,8 @@ python expand.py data
 python expanded_audit.py data
 python collect_field.py data
 python audit_field.py data
+python collect_screening.py data
+python audit_screening.py data
 python verify_outreach.py
 ~~~
 

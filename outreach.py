@@ -154,7 +154,7 @@ def locked_outreach(raw, text):
     return (max(score, .8), matches + extra) if extra else (score, matches)
 
 
-def outreach_check(raw, text):
+def deposit_outreach(raw, text):
     """Post-audit follow-up for checks sent as attachments to buy supplies."""
     score, matches = locked_outreach(raw, text)
     s = " ".join(text.lower().split())
@@ -166,3 +166,35 @@ def outreach_check(raw, text):
             and re.search(r"\b(?:mobile deposit|mobile check deposit|deposit.{0,35}banking app)\b", s)):
         return max(score, .8), matches + ["Attached check for supplies with mobile deposit instructions"]
     return score, matches
+
+
+def outreach_check(raw, text):
+    """Look for corroborating actions, not a tutoring or research title alone."""
+    score, cues_seen = deposit_outreach(raw, text)
+    s = " ".join(text.lower().replace("\u2019", "'").split())
+    if len(s.split()) > 450 or re.search(
+        r"\b(?:never|do not|don't|won't|will not|avoid|beware|scams?|phishing|fraudulent|warning)\b", s
+    ):
+        return score, cues_seen
+    reasons = []
+    if re.search(r"\b(?:tutor|tutoring|lessons?)\b", s):
+        if (re.search(r"\b(?:check|cheque|money order|advance payment|pay in advance)\b", s)
+                and re.search(r"\b(?:mailing address|home address|your address|name,? (?:and )?address|send.{0,30}address)\b", s)):
+            reasons.append("Tutoring payment with a personal address request")
+        if ("caregiver" in s and re.search(r"\b(?:son|daughter|child)\b", s)
+                and re.search(r"\b(?:total cost|total fee|full cost)\b", s)
+                and re.search(r"\b(?:reply|email me|respond)\b", s)):
+            reasons.append("Third-party tutoring arrangement with a lump-sum quote request")
+    if (re.search(r"\b(?:passport|driver'?s? licen[cs]e|government id)\b", s)
+            and re.search(r"\b(?:date of birth|birth date|dob)\b", s)
+            and re.search(r"\b(?:forward|send|submit|reply)\b.{0,120}\b(?:email|e-mail)\b", s)):
+        reasons.append("Request for birth date and identity document by email")
+    if (re.search(r"\bresearch assistants?\b", s) and re.search(r"\bremote(?:ly)?\b", s)
+            and re.search(r"\b(?:to get|to receive|for) (?:more |further )?(?:information|details)\b", s)
+            and re.search(r"\b(?:submit|send|forward)\b.{0,45}\bresume\b.{0,60}\b(?:functional|active|working) (?:phone |mobile )?number\b", s)):
+        reasons.append("Remote research details withheld pending resume and contact number")
+    if (re.search(r"\b(?:represent (?:this|our) company|represent us)\b", s)
+            and re.search(r"\b(?:in your (?:area|region|country)|local representative)\b", s)
+            and re.search(r"\b(?:divulge|disclose|reveal)\b.{0,40}\b(?:intent|details|proposal)\b", s)):
+        reasons.append("Regional representation offer withholding its purpose")
+    return (max(.8, score), cues_seen + reasons) if reasons else (score, cues_seen)
