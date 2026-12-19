@@ -8,6 +8,15 @@ assert any("1930" in m.value for m in app.markdown)
 app.selectbox[0].select("LinkedIn recruiter DM").run()
 assert app.selectbox[1].value == "Outreach check"
 assert any("Identity and banking" in m.value for m in app.markdown)
+assert any(t.label == "Ask ScamShield" for t in app.tabs)
+next(b for b in app.button if b.label=="Explain my review").click().run()
+assert "Identity and banking" in app.session_state["chat_log"][-1][1]
+app.chat_input[0].set_value("Check: Pay a joining fee via UPI to confirm your job.").run()
+assert "Recruitment fee" in app.session_state["chat_log"][-1][1]
+app.chat_input[0].set_value("Why?").run()
+assert "Recruitment fee" in app.session_state["chat_log"][-1][1]
+app.button(key="clear_chat").click().run()
+assert not app.session_state["chat_log"] and not app.exception
 app.selectbox[0].select("Interview documents").run()
 assert any("Identity and banking" in m.value for m in app.markdown)
 app.selectbox[0].select("UPI fee request").run()

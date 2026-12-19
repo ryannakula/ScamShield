@@ -110,8 +110,9 @@ if light:
     [data-testid="stApp"], [data-baseweb="popover"], [role="tooltip"] { filter: invert(1) hue-rotate(180deg) }
     </style>""")
 st.title("ScamShield | Job fraud screening")
-st.write("Check a job offer or screen a CSV. Review flagged messages before taking action.")
-review, batch, compare, external, scams, notes = st.tabs(["Review a posting", "Batch review", "Compare models", "Fresh data", "India scam guide", "How it works"])
+st.write("Check a job offer, screen a CSV or open **Ask ScamShield** for help.")
+review, chat, batch, compare, external, scams, notes = st.tabs(["Review a posting", "Ask ScamShield", "Batch review", "Compare models", "Fresh data", "India scam guide", "How it works"])
+current_review = None
 with review:
     left, right = st.columns([1, 1.1], gap="large")
     with left:
@@ -141,6 +142,7 @@ with review:
         else:
             scores, shap, values = explain(load_tree(), [text])
             score = float(scores[0])
+            matches = []
             selected = choice
             if choice in ("Full text", "Tree + full text", mode):
                 from lexical import vectorize, predict
@@ -183,7 +185,59 @@ with review:
                 st.subheader("Flagged for review" if score >= cutoff else "Below review threshold")
                 st.progress(min(1.0, max(0.0, float(score))))
                 st.caption(f"Score {score:.3f} · Cutoff {cutoff:.3f} · Scores are not calibrated fraud probabilities.")
+            current_review = dict(method=selected, score=score, cutoff=cutoff, review=score >= cutoff,
+                                  cues=" · ".join(matches) if selected == mode else "See the TreeSHAP chart in Review a posting for the tree model's main features.")
             contributions(values[0], shap[0])
+
+with chat:
+    from chat_help import reply
+
+    def classify_message(offer):
+        from inference import matrix
+        from lexical import predict, vectorize
+        from outreach import outreach_check
+        raw = .6*load_tree().inplace_predict(matrix([offer])) + .4*predict(vectorize([offer]), read("lexical.json"))
+        value, cues = outreach_check(float(raw[0]), offer)
+        limit = field["cutoff"]
+        return dict(method=mode, score=value, cutoff=limit, review=value >= limit, cues=" · ".join(cues))
+
+    title, clear = st.columns([4, 1], vertical_alignment="center")
+    title.subheader("Ask ScamShield")
+    if clear.button("Clear chat", key="clear_chat", width="stretch"):
+        st.session_state.pop("chat_log", None)
+        st.session_state.pop("chat_result", None)
+    st.caption("Guided answers and live message screening. The server processes your text. Remove names, links, phone numbers and private details first.")
+    log = st.session_state.setdefault("chat_log", [])
+    shortcuts = st.columns(3)
+    prompt = None
+    for col, label in zip(shortcuts, ["Explain my review", "Should I pay a fee?", "I already paid"]):
+        if col.button(label, width="stretch"):
+            prompt = label
+    thread = st.container()
+    with st.container():
+        typed = st.chat_input("Ask a question or type Check: followed by a redacted offer", max_chars=4000)
+    if typed or prompt:
+        display, response, latest = reply(typed or prompt, classify_message,
+                                          st.session_state.get("chat_result"), current_review)
+        st.session_state.chat_result = latest
+        log.append((display, response))
+        del log[:-8]
+    with thread:
+        if not log:
+            with st.chat_message("assistant"):
+                st.markdown("Hi! Ask about a recruiter, a fee or a warning. To check an offer, try **Check: Pay a joining fee via UPI to confirm your job.**")
+        if len(log) > 1:
+            with st.expander("Earlier messages"):
+                for display, response in log[:-1]:
+                    with st.chat_message("user"):
+                        st.text(display)
+                    with st.chat_message("assistant"):
+                        st.markdown(response)
+        for display, response in log[-1:]:
+            with st.chat_message("user"):
+                st.text(display)
+            with st.chat_message("assistant"):
+                st.markdown(response)
 
 with batch:
     import csv

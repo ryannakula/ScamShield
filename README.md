@@ -4,6 +4,12 @@
 
 **[Download the full project](https://github.com/ryannakula/ScamShield/archive/refs/heads/main.zip)** and extract it. On Windows with Python 3.12 and the Python launcher installed, open **Start-ScamShield.cmd**. It sets up a virtual environment and starts Streamlit locally. Other platforms can use the commands below. Internet access is needed for installation and the first DistilBERT download. Use app.py for all nine scoring options.
 
+## Ask ScamShield
+
+Open the **Ask ScamShield** tab to ask about recruiter messages, payment requests, documents, scores and reporting options. Choose **Explain my review** to discuss the current posting, or type `Check: Pay a joining fee via UPI to confirm your job.` to run Outreach check in chat. Ask `Why?` for the latest result.
+
+The assistant uses topic rules and curated answers alongside the existing ML classifier. It cannot authenticate a recruiter, open links, access inboxes or answer arbitrary questions. There is no external chat API or API key. The Streamlit server processes your input. Remove private details before submitting. Up to eight exchanges are kept in session memory. **Clear chat** removes that history and the chat result, leaving the separate posting editor unchanged.
+
 ## External evaluation
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
