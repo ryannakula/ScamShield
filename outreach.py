@@ -214,7 +214,7 @@ def public_service_duties(text):
     return bool(mandate and duties)
 
 
-def outreach_check(raw, text):
+def municipal_outreach(raw, text):
     score, matches = screening_outreach(raw, text)
     s = " ".join(text.lower().replace("\u2019", "'").split())
     if len(s.split()) <= 400 and not re.search(
@@ -238,4 +238,76 @@ def outreach_check(raw, text):
             and not re.search(r"\b(?:send|submit|provide|reply|deposit|transfer|pay)\b.{0,65}"
                               r"\b(?:money|fee|check|bank|password|ssn|passport|gift card)\b", s)):
         return score * .44, ["Formal public service duties"]
+    return score, matches
+
+
+def administrative_duties(s):
+    """Require both a reporting structure and detailed operational duties."""
+    if len(s.split()) < 55:
+        return False
+    reporting = re.search(
+        r"\b(?:under (?:the )?(?:general |direct |immediate |close )?(?:direction|supervision)|"
+        r"reports? (?:directly )?to (?:the|a)|civil service|commissioner|bureau of|department of)\b", s)
+    tasks = re.findall(
+        r"\b(?:clerical|administrative|records|filing|correspondence|reports|data entry|"
+        r"maintain|public|inspections|personnel|procedures|related duties|related work)\b", s)
+    return bool(reporting and len(set(tasks)) >= 2)
+
+
+def outreach_check(raw, text):
+    return refine_outreach(*municipal_outreach(raw, text), text)
+
+
+def refine_outreach(score, matches, text):
+    s = " ".join(text.lower().replace("\u2019", "'").split())
+    if len(s.split()) <= 400 and not re.search(
+            r"\b(?:never|beware|avoid (?:paying|sending|sharing)|scams?|fraudulent|phishing|do not|don't (?:send|pay|share|click))\b", s):
+        reason = None
+        job = re.search(r"\b(?:jobs?|work|hiring|vacancy|salary|interview|recruiting|placement|naukri|kamai|kaam|bharti|kamaiye)\b", s)
+        rupees = re.search(r"(?:₹|\brs\.?|\binr)\s*[\d,]+|\d\s*(?:rs|inr)\b", s)
+        daily = re.search(r"\b(?:daily|per day|every day|roz|pratidin|a day)\b", s)
+        contact = re.search(r"\b(?:whatsapp|telegram|wa\.me|click|join now|message me)\b", s)
+        if job and re.search(r"\b(?:your|personal|own) bank account\b", s) and re.search(
+                r"\b(?:receive|collect|accept|deposit)\b", s) and re.search(
+                r"\b(?:transfer|forward|remit|wire)\b", s) and re.search(r"commission|keep \d+%", s):
+            reason = "Job asks you to route payments through a personal account"
+        elif rupees and re.search(r"\b(?:job|naukri|bharti|vacancy|placement|visa|joining)\b", s) and re.search(
+                r"seedhi bharti|job pakki|bina interview|koi exam nahi|visa pakka|guaranteed (?:job|placement)", s):
+            reason = "Guaranteed placement or visa with a rupee amount"
+        elif rupees and re.search(r"registration|security deposit|joining fee|training fee|refundable (?:fee|deposit)", s) and re.search(
+                r"ghar se|ghar baithe|typing|captcha|data entry|copy paste|interview|shortlisted|offer letter", s) and not re.search(
+                r"\b(?:no|without|free|zero|nahi|not required|no need)\b", s):
+            reason = "Fee language in a paid task or interview offer"
+        elif rupees and re.search(r"per task|per review|per like|(?:5|five) star rating|like youtube videos", s) and (contact or daily):
+            reason = "Paid ratings or tasks with a direct signup or daily earnings"
+        elif rupees and re.search(r"processing fee|verification fee|permit fee|refundable (?:amount|deposit)|security fee|registration fee", s) and re.search(
+                r"offer letter|appointment letter|selected|shortlisted|work permit|recruitment|interview", s) and re.search(
+                r"pay|remit|transfer|gpay|phonepe|upi|charge", s) and not re.search(
+                r"\b(?:no|without|zero|not required|does not|don't)\b", s):
+            reason = "Payment requested for a job offer or work permit"
+        elif re.search(r"salary account|onboarding|salary credit", s) and re.search(
+                r"net ?banking (?:details|password)|upi pin|share (?:your |the )?otp|\.apk\b", s):
+            reason = "Onboarding asks for banking access or an app installation"
+        elif rupees and re.search(r"joining kit|starter kit", s) and re.search(
+                r"passive income|adding \d+ people|unlimited income", s):
+            reason = "Paid starter kit with recruitment income promises"
+        elif job and rupees and daily and contact:
+            reason = "Daily rupee earnings with a direct signup request"
+        elif job and re.search(r"\b(?:upi|paytm|phonepe|gpay)\b", s) and re.search(
+                r"\b(?:pay|send|transfer|deposit|bhejo|karo)\b", s) and re.search(
+                r"\b(?:registration|security|joining|processing|interview|training) (?:fees?|deposit|charges?)\b", s):
+            reason = "Recruitment fee requested through a payment app"
+        elif ("full name" in s and "alternate email" in s and "campus address" in s
+              and "cell phone" in s and re.search(r"\b(?:research|paid|pay)\b", s)):
+            reason = "Paid role requesting multiple private student details"
+        elif ("employment" in s and "students" in s and "kindly" in s
+              and re.search(r"\battached\b.{0,140}\.(?:txt|zip|html|exe)\b", s)):
+            reason = "Student employment pitch directing readers to an attachment"
+        if reason:
+            return max(.8, score), matches + [reason]
+    if (not matches and score < .70 and administrative_duties(s)
+            and not re.search(r"\b(?:apply (?:via|using|through)|whatsapp|telegram|upi|"
+                              r"gift cards?|passport|ssn|deposit|send money|pay a fee|bank account|"
+                              r"forward payments?|processing fee|reply to|click here)\b", s)):
+        return score * .44, ["Formal reporting structure and administrative duties"]
     return score, matches

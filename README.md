@@ -8,7 +8,32 @@
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
 
-### Municipal vacancy evaluation
+### India evaluation and earlier error analysis
+
+Try **UPI fee request** or **Hinglish job offer**. Both select Outreach check automatically. The underlying English models are unchanged. Additional rules combine payment requests, job context, rupee amounts and instructions to contact someone. A salary in rupees or a WhatsApp contact alone does not trigger these rules. Coverage of Romanized Hindi is limited. Do not submit private identifiers.
+
+| Same examples at the original cutoff | Previous Outreach | Updated Outreach |
+|---|---:|---:|
+| Naukri India listings flagged out of 10,474 | 364 | 361 |
+| Archived international recruitment fraud emails detected out of 23 | 14 | 14 |
+| Selected Indian job SMS labelled spam detected out of 2 | 1 | 2 |
+| Simulated Indian scam messages detected out of 120 | 28 | 40 |
+| Simulated legitimate Indian messages flagged out of 96 | 2 | 2 |
+| NYC listings flagged out of 6,481 on replay | 161 | 83 |
+| Puget Sound reports detected out of 9 on replay | 8 | 8 |
+| Earlier scam reports detected out of 30 on replay | 27 | 29 |
+| Earlier control flags out of 5,179 on replay | 26 | 20 |
+| Historical EMSCAD detections / false alarms | 97 / 57 | 97 / 57 |
+
+**How to interpret the evidence.** The new 10,497-example comparison uses previously unused archived data. [Naukri listings](https://www.kaggle.com/datasets/promptcloud/naukri-job-listings-2020) are presumed genuine based on source. The [fraud email archive](https://www.kaggle.com/datasets/amineipad/phishingemaildataset) contains international messages. We selected 24 fraud-labelled recruitment offers by subject and scored only the bodies. Nine of the 23 retained emails still escaped detection. Differences in sources, years and writing style limit comparisons. This sample cannot estimate Indian scam prevalence or detection rates on real Indian recruiter conversations.
+
+**Additional India checks.** Two hand-selected [SMS examples](https://www.kaggle.com/datasets/junioralive/india-spam-sms-classification) are labelled spam, with no independent fraud verification. [JobKavach](https://huggingface.co/datasets/srujansrutha/jobkavach-india-job-scams) supplied simulated messages. We used its synthetic India test rows marked scam or legitimate, excluding ambiguous labels. Training examples informed the rules. We inspected results and examples during development, including two Naukri flags caused by map references, so these are development comparisons. An independent Indian test with verified labels is still needed.
+
+**Three earlier misses.** The updated check catches an employment attachment sent to students and a paid research pitch collecting a bundle of personal details. The tutoring inquiry lacks a strong payment or identity request and still passes. Of 161 NYC flags, 144 had no Outreach cue. For descriptions of at least 55 words with formal reporting language and multiple operational duties, the check discounts scores below 0.70 if no cues or sensitive requests intervene. This cleared 78 flags on replay.
+
+**Reproduction.** We sorted Indian listings by a hash of their ID and sampled 12,500 candidates. We required at least 25 words and rejected hashed word-trigram cosine similarity of 0.62 or higher against earlier corpora and previously retained examples. Source archives can change. The manifest stores source, ID and the first 128 bits of each text's SHA-256 digest. Use a clean data directory when changing model weights because the score cache assumes fixed models. [Collection](india_data.py) · [Comparison](audit_india.py) · [Results](india_results.json) · [Manifest](india_manifest.json)
+
+### Earlier municipal vacancy evaluation
 
 | Sample | Previous Outreach | Current Outreach |
 |---|---:|---:|
@@ -155,6 +180,8 @@ python collect_screening.py data
 python audit_screening.py data
 python municipal_data.py data
 python audit_municipal.py data
+python india_data.py data
+python audit_india.py data
 python verify_outreach.py
 ~~~
 

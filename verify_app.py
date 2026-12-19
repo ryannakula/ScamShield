@@ -3,11 +3,14 @@ from streamlit.testing.v1 import AppTest
 app = AppTest.from_file("app.py", default_timeout=120).run()
 assert not app.exception, app.exception
 assert any(t.label == "Batch review" for t in app.tabs)
+app.selectbox[0].select("UPI fee request").run()
+assert app.selectbox[1].value == "Outreach check"
+assert any("Recruitment fee" in m.value for m in app.markdown)
 app.selectbox[0].select("Shortlisted message").run()
 app.selectbox[1].select("Outreach check").run()
 assert any("Targeted offer" in m.value for m in app.markdown)
 assert len(app.metric) == 7
-assert any("examples from archived NYC" in c.value for c in app.caption)
+assert any("Naukri listings from India" in c.value for c in app.caption)
 app.selectbox[0].select("Weekly pay link").run()
 assert any("instructions to paste" in m.value for m in app.markdown)
 app.selectbox[0].select("Tutoring payment").run()

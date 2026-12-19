@@ -148,3 +148,24 @@ for request in ["Apply using the link below.", "Send your passport.", "Pay a pro
 assert outreach_check(.1, "Earn $450 weekly. Copy this URL into your browser address bar.")[0] >= .8
 assert outreach_check(.1, "Beware of offers to earn $450 weekly. Paste a link into the address bar.")[0] < .8
 print("Municipal screen, hiring sample and historical safeguards verified")
+
+india = json.loads(Path("india_results.json").read_text())
+manifest = json.loads(Path("india_manifest.json").read_text())
+assert len(manifest) == len(set(h for _,_,h in manifest)) == 10497
+assert india["earlier"]["after"]["fp"] == 83
+assert india["older"]["after"]["tp"] > india["older"]["before"]["tp"]
+for group in ("historical", "earlier", "older", "fresh", "synthetic"):
+    results = india[group]
+    assert results["removed"]["tp"] == 0, group
+    assert results["after"]["fp"] <= results["before"]["fp"], group
+for msg in [
+    "Ghar se kaam karein. Roz \u20b93,000 kamaiye. WhatsApp par join karo.",
+    "For your job interview pay a registration fee via UPI.",
+    "Job pakki, bina interview, Rs 25000 dena hai.",
+]:
+    assert outreach_check(.1, msg)[0] >= .8, msg
+for msg in ["Salary INR 80000 per month. Apply via careers portal.",
+            "Never pay a registration fee via UPI for any job.",
+            "Our hiring team uses WhatsApp to schedule interviews."]:
+    assert outreach_check(.1, msg)[0] == .1, msg
+print("India samples, prior detections and fee safeguards verified")

@@ -16,13 +16,15 @@ new_models = ["Tree + full text", "Full text", "Tuned DistilBERT", "Tree + tuned
 for split in ("validation", "test"):
     report[split].update({k: experiment[split][k] for k in new_models})
 winner = experiment["candidate"]
-field = read("municipal_results.json")
+field = read("india_results.json")
 mode = "Outreach check"
 report["validation"][mode] = {"cutoff": field["cutoff"]}
 report["test"][mode] = field["historical"]["after"]
 models = [winner, mode] + [k for k in report["validation"] if k not in (mode, winner)]
 examples = {
     "Custom text": "",
+    "UPI fee request": "Your job is confirmed. Pay a joining fee of \u20b92,000 through UPI to reserve your spot.",
+    "Hinglish job offer": "Ghar se kaam karein. Roz \u20b93,000 kamaiye. WhatsApp par join karo.",
     "Weekly pay link": "Earn $400 weekly. Copy and paste the link into your web browser to sign up.",
     "Tutoring payment": "I need a tutor for my daughter. Please send your address for an advance payment by cheque.",
     "Equipment paycheck": "A paycheck for office supplies is attached. Please make a mobile deposit today.",
@@ -92,11 +94,15 @@ review, batch, compare, external, notes = st.tabs(["Review a posting", "Batch re
 with review:
     left, right = st.columns([1, 1.1], gap="large")
     with left:
-        sample = st.selectbox("Message or example", list(examples))
+        def choose_example():
+            if st.session_state.example in ("UPI fee request", "Hinglish job offer"):
+                st.session_state.scorer = mode
+
+        sample = st.selectbox("Message or example", list(examples), key="example", on_change=choose_example)
         text = st.text_area("Job description or message", examples[sample], key=sample, height=190, max_chars=20000)
         st.caption("Use public text only. The app processes input on the server. Remove personal and confidential details.")
-        st.caption("Reviewing an unsolicited message? Select Outreach check below.")
-        choice = st.selectbox("Scoring model", models, index=models.index(winner))
+        st.caption("For WhatsApp or SMS offers, select Outreach check. Remove phone numbers, Aadhaar numbers and UPI IDs before pasting.")
+        choice = st.selectbox("Scoring model", models, index=models.index(winner), key="scorer")
         if choice in ("Full text", "Tree + full text", mode):
             st.caption("Uses words and phrases throughout the description. Tree + full text combines 60% XGBoost and 40% text score.")
         elif choice != "XGBoost":
@@ -105,7 +111,7 @@ with review:
         st.caption("Results update after you leave the text box. A low score cannot establish that an employer is genuine.")
     with right:
         if not re.search("[a-zA-Z]", text):
-            st.info("Enter an English job description to see the model output.")
+            st.info("Paste a job description or choose an example. Outreach recognizes some Hinglish phrases. Full Hindi text is unsupported.")
         else:
             scores, shap, values = explain(load_tree(), [text])
             score = float(scores[0])
@@ -121,7 +127,7 @@ with review:
                     score, matches = outreach_check(raw, text)
                     st.write("**Outreach cues**")
                     st.write(" · ".join(matches) or "No matching cues")
-                    reason = ("Multiple cues raised the review score." if score > raw else
+                    reason = ("Outreach cues raised the review score." if score > raw else
                               "Structured vacancy language lowered the score." if score < raw else
                               "No adjustment applied.")
                     st.caption(f"Base score {raw:.3f}. {reason} These rules are separate from TreeSHAP.")
@@ -201,37 +207,35 @@ with compare:
     st.dataframe(table, hide_index=True, width="stretch")
     st.caption("Always predicting ordinary gives 95.88% accuracy and catches zero scams. Compare recall and false alarms together.")
 with external:
-    st.subheader("Can the model recognize unsolicited offers?")
+    st.subheader("India job listings and archived fraud emails")
     fresh = field["fresh"]
     before, after = fresh["before"], fresh["after"]
-    city = field["sources"]["NYC"]
-    forum = field["sources"]["Hiring forum"]
     positives = after["tp"] + after["fn"]
     controls = after["tn"] + after["fp"]
-    st.caption(f"{positives+controls:,} examples from archived NYC job listings and University of Puget Sound phishing reports")
-    for col, label, key in zip(st.columns(3), ["Scams caught", "Missed scams", "False alarms"], ["tp","fn","fp"]):
+    st.caption(f"{controls:,} Naukri listings from India and {positives} international recruitment fraud emails. Deltas compare the two Outreach versions.")
+    for col, label, key in zip(st.columns(3), ["Emails flagged", "Emails missed", "Listings flagged"], ["tp","fn","fp"]):
         col.metric(label, after[key], delta=after[key]-before[key],
                    delta_color="normal" if key=="tp" else "inverse", border=True)
-    st.caption(f"Both Outreach versions reviewed the same {positives} reported scams and {controls:,} controls. Previous recall {before['recall']:.1%} · Current recall {after['recall']:.1%}.")
-    st.subheader("New York City false alarms")
-    st.write(f"On {city[0]:,} previously unused listings, the rate went from **{city[2]/city[0]:.2%}** to **{city[3]/city[0]:.2%}**. "
-             f"That is {city[2]-city[3]} fewer flags for a reviewer to check.")
-    st.caption("The earlier sample of 1,069 city listings informed the rule changes. On replay, the number flagged fell from 59 to 19.")
-    with st.expander("What changed after the nine misses?"):
-        st.write("Four offers paired pay promises with application links or instructions to paste a URL. Two paid research offers asked for personal contact details. The new rules caught all six on replay.")
-        st.write("An attachment-based work offer, a research invitation and a tutoring inquiry still fell below the cutoff.")
-        st.write("For longer public-service listings, the score adjustment checks for formal job duties, a public mandate and the absence of outreach cues.")
-    st.write(f"**Additional hiring forum sample** · The previous check flagged {forum[2]} of {forum[0]:,} posts and the updated check flagged {forum[3]}. These posts have unknown labels and are excluded from performance metrics.")
+    st.write(f"**Indian listings** · Flags went from {before['fp']/controls:.2%} to {after['fp']/controls:.2%}. The listings are presumed genuine based on their source. Individual employers were not verified.")
+    st.caption("These examples are new to this evaluation but come from archives. The international emails cannot measure recall on Indian scams.")
+    st.subheader("India message checks")
+    a,b = field["sms"]
+    st.write(f"Outreach flagged {a} of 2 selected Indian job SMS messages before and {b} of 2 now. Both were labelled spam. Neither was independently verified as fraud.")
+    sim = field["synthetic"]
+    p,q = sim["before"],sim["after"]
+    st.write(f"On simulated Indian messages from JobKavach, detections went from {p['tp']} to {q['tp']} of {q['tp']+q['fn']} scam scenarios. False alarms went from {p['fp']} to {q['fp']} of {q['fp']+q['tn']} legitimate scenarios.")
+    with st.expander("What happened to the three misses and 161 NYC flags?"):
+        city = field["earlier"]
+        st.write(f"On replay, {city['after']['fp']} of 6,481 NYC vacancies triggered review, down from 161. The check now recognizes formal reporting lines together with administrative duties.")
+        st.write("The check now flags a student employment attachment and a research offer requesting several private details. The tutoring inquiry still passes. Asking about tutoring availability alone can also be legitimate.")
     rows = []
-    for name, group in [("Fresh sample",fresh),("Earlier sample (development)",field["earlier"]),("Historical EMSCAD",field["historical"])]:
+    for name, group in [("Naukri + international email",fresh),("India simulations",sim),("NYC + Puget Sound replay",field["earlier"]),("Earlier replay",field["older"]),("Historical EMSCAD",field["historical"])]:
         for method, key in [(winner,"default"),("Previous Outreach","before"),("Current Outreach","after")]:
             m = group[key]
             rows.append({"Sample":name, "Method":method, "Caught":m["tp"], "Missed":m["fn"],
-                         "False alarms":m["fp"],"Precision":f'{m["precision"]:.1%}',"Recall":f'{m["recall"]:.1%}'})
+                         "Control flags":m["fp"],"Recall":f'{m["recall"]:.1%}'})
     st.dataframe(rows, hide_index=True, width="stretch")
-    st.markdown("""**Limits.** We treated archived municipal postings as genuine. Only nine reported scams were retained, so a single detection changes recall by 11.1 percentage points. The two sources use different writing styles.
-
-[See sources, scoring rules and limitations](https://github.com/ryannakula/ScamShield#external-evaluation)""")
+    st.markdown("[Sources, scoring rules and limitations](https://github.com/ryannakula/ScamShield#external-evaluation)")
 with notes:
     st.subheader("How the models read a posting")
     st.markdown("""
