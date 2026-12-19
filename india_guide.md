@@ -1,5 +1,11 @@
 ### Job scams reported in India
 
+**LinkedIn recruiter messages**
+
+A profile can look convincing even when the sender is impersonating a recruiter. If someone pushes you to move to WhatsApp, pay for an interview or send banking details, pause. Find the vacancy on the employer's own careers site and check the recruiter's connection to the company independently. [LinkedIn job verification guidance](https://news.linkedin.com/2026/why-do-job-seekers-stay-silent-on-scams-linkedin-research-on-scam-stigma-and-how-to-verify-a-job)
+
+Try **LinkedIn recruiter DM** under **Review a posting**. It is fictional. ScamShield checks pasted text only and cannot verify a profile or read your inbox.
+
 **Paid tasks on WhatsApp or Telegram**
 
 A small payout for rating places or liking videos can lead to demands for larger deposits. A first payout does not prove the offer is genuine. [Home Ministry advisory](https://www.pib.gov.in/PressReleasePage.aspx?PRID=1982936&lang=2&reg=48)

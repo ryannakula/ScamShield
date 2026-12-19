@@ -5,6 +5,9 @@ assert not app.exception, app.exception
 assert any(t.label == "Batch review" for t in app.tabs)
 assert any(t.label == "India scam guide" for t in app.tabs)
 assert any("1930" in m.value for m in app.markdown)
+app.selectbox[0].select("LinkedIn recruiter DM").run()
+assert app.selectbox[1].value == "Outreach check"
+assert any("Identity and banking" in m.value for m in app.markdown)
 app.selectbox[0].select("Interview documents").run()
 assert any("Identity and banking" in m.value for m in app.markdown)
 app.selectbox[0].select("UPI fee request").run()
@@ -26,7 +29,7 @@ assert any("Interview code and messaging" in m.value for m in app.markdown)
 app.selectbox[0].select("Research offer").run()
 assert any("Recruitment by text message" in m.value for m in app.markdown)
 app.selectbox[0].select("Custom text").run()
-assert app.info
+assert any("Check a job offer" in m.value for m in app.markdown)
 app.text_area[0].input("Work from home and pay a refundable deposit today.").run()
 assert not app.exception
 app.toggle[0].set_value(True).run()

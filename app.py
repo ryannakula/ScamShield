@@ -26,6 +26,7 @@ examples = {
     "Custom text": "",
     "UPI fee request": "Your job is confirmed. Pay a joining fee of \u20b92,000 through UPI to reserve your spot.",
     "Hinglish job offer": "Ghar se kaam karein. Roz \u20b93,000 kamaiye. WhatsApp par join karo.",
+    "LinkedIn recruiter DM": "Hi, I saw your profile on LinkedIn. Move to WhatsApp and send your Aadhaar and bank account number to receive your interview link.",
     "Interview documents": "Please submit your Aadhaar and bank account number to get the interview link.",
     "Job confirmation payment": "Transfer Rs 3500 as a security amount to confirm your posting on the merit list.",
     "Weekly pay link": "Earn $400 weekly. Copy and paste the link into your web browser to sign up.",
@@ -74,7 +75,7 @@ def contributions(values, shap):
         color = "#5EEAD4" if value < 0 else "#FFAC75"
         bars.append(f"""<div style="display:grid;grid-template-columns:37% 42% 21%;align-items:center;margin:11px 0;font-size:14px">
         <span>{html.escape(label)}</span>
-        <div style="background:linear-gradient(90deg,#26374C 49.7%,#78928b 50%,#26374C 50.3%);border-radius:5px">
+        <div style="background:linear-gradient(90deg,#292929 49.7%,#A3A3A3 50%,#292929 50.3%);border-radius:5px">
         <div style="margin-left:{start}%;width:{width}%;height:12px;background:{color};border-radius:3px"></div></div>
         <b style="text-align:right;color:{color}">{value:+.3f}</b></div>""")
     st.html("".join(bars))
@@ -82,13 +83,30 @@ def contributions(values, shap):
                "These effects describe the tree model only. They do not explain the language model.")
 
 
+st.html("""<style>
+[data-testid="stApp"], [data-testid="stHeader"] {
+    background-color: #000;
+    color: #fafafa;
+}
+[data-testid="stCaptionContainer"] p {color: #c9c9c9}
+[data-baseweb="select"] > div, [data-baseweb="textarea"], textarea {
+    background-color: #191919;
+    color: #fafafa;
+    border-color: #626262;
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentInfo"]) {
+    background: #171717;
+    color: #fafafa;
+}
+[data-testid="stMarkdownContainer"] a {color: #75ead3}
+</style>""")
 brand, appearance = st.columns([3, 2], vertical_alignment="center")
 brand.caption("SCAMSHIELD   /   APPLIED NLP")
 light = appearance.toggle("Light mode", value=False, help="Turn off for dark mode.")
 # Transform the entire rendered palette, including canvas tables and floating menus.
 if light:
     st.html("""<style>
-    html { background: #f4f7fc }
+    html { background: #ffffff }
     [data-testid="stApp"], [data-baseweb="popover"], [role="tooltip"] { filter: invert(1) hue-rotate(180deg) }
     </style>""")
 st.title("ScamShield | Job fraud screening")
@@ -98,13 +116,15 @@ with review:
     left, right = st.columns([1, 1.1], gap="large")
     with left:
         def choose_example():
-            if st.session_state.example in ("UPI fee request", "Hinglish job offer", "Interview documents", "Job confirmation payment"):
+            if st.session_state.example in ("UPI fee request", "Hinglish job offer", "Interview documents", "Job confirmation payment", "LinkedIn recruiter DM"):
                 st.session_state.scorer = mode
 
         sample = st.selectbox("Message or example", list(examples), key="example", on_change=choose_example)
+        if sample == "LinkedIn recruiter DM":
+            st.caption("Fictional example. Paste redacted text only. ScamShield cannot verify LinkedIn profiles.")
         text = st.text_area("Job description or message", examples[sample], key=sample, height=190, max_chars=20000)
         st.caption("Use public text only. The app processes input on the server. Remove personal and confidential details.")
-        st.caption("For WhatsApp or SMS offers, select Outreach check. Remove phone numbers, Aadhaar numbers and UPI IDs before pasting.")
+        st.caption("For LinkedIn, WhatsApp or SMS offers, select Outreach check. Remove phone numbers, Aadhaar numbers and UPI IDs before pasting.")
         choice = st.selectbox("Scoring model", models, index=models.index(winner), key="scorer")
         if choice in ("Full text", "Tree + full text", mode):
             st.caption("Uses words and phrases throughout the description. Tree + full text combines 60% XGBoost and 40% text score.")
@@ -114,7 +134,10 @@ with review:
         st.caption("Results update after you leave the text box. A low score cannot establish that an employer is genuine.")
     with right:
         if not re.search("[a-zA-Z]", text):
-            st.info("Paste a job description or choose an example. Outreach recognizes some Hinglish phrases. Full Hindi text is unsupported.")
+            with st.container(border=True):
+                st.markdown("**Check a job offer**")
+                st.write("Paste a redacted message or choose an example to see why it might need review.")
+                st.caption("Outreach recognizes some Hinglish phrases. Full Hindi text is unsupported.")
         else:
             scores, shap, values = explain(load_tree(), [text])
             score = float(scores[0])
@@ -227,6 +250,10 @@ with scams:
                   for key,(title,cue) in patterns.items()], hide_index=True, width="stretch")
     st.caption("Try Interview documents or Job confirmation payment in Review a posting. Both are fictional examples.")
 with external:
+    st.subheader("LinkedIn India job listings")
+    linkedin = read("linkedin_results.json")
+    st.write(f"Outreach flagged **{linkedin['before']} of {linkedin['total']:,}** archived descriptions before and **{linkedin['after']}** after the update. Newly flagged listings: {linkedin['added']}.")
+    st.caption("These public job descriptions have no verified fraud labels. This comparison does not measure detection in private LinkedIn messages.")
     st.subheader("Public recruiting messages mentioning India")
     public = audit["public"]
     st.write(f"Of **{public['total']} public hiring posts**, the previous check flagged **{public['before']}** and the updated check flagged **{public['after']}**. New flags: {public['added']}.")

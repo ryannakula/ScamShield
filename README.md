@@ -8,6 +8,12 @@
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
 
+### LinkedIn India
+
+Try **LinkedIn recruiter DM** for a fictional interview request involving identity and bank details. The app screens pasted text and has no access to LinkedIn profiles or inboxes. See the [guide](india_guide.md) for verification steps. The dashboard opens with a black background and retains the light-mode switch.
+
+We screened 949 descriptions from the [LinkedIn India archive](https://www.kaggle.com/datasets/michellemiranda/linkedin-jobs-dataset-for-india). After requiring 25 words and removing near duplicates against the Naukri and fraud archive sample, the public recruiting posts and other retained descriptions at 0.62 word-trigram cosine similarity, 798 remained. Both versions flagged the same 5. Labels are unknown. [Audit](audit_linkedin.py) · [Results](linkedin_results.json) · [Manifest](linkedin_manifest.json)
+
 ### Indian recruitment messages and the 80 simulated misses
 
 Open **India scam guide** for [reported fraud patterns and official Indian advisories](india_guide.md). The seven groups below come from generated JobKavach messages. They do not measure how often these scams occur in India.
@@ -213,6 +219,7 @@ python india_data.py data
 python audit_india.py data
 python collect_recruiters.py data
 python audit_recruiters.py data
+python audit_linkedin.py data
 python verify_outreach.py
 ~~~
 
