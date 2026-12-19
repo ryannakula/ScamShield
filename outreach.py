@@ -168,7 +168,7 @@ def deposit_outreach(raw, text):
     return score, matches
 
 
-def outreach_check(raw, text):
+def screening_outreach(raw, text):
     """Look for corroborating actions, not a tutoring or research title alone."""
     score, cues_seen = deposit_outreach(raw, text)
     s = " ".join(text.lower().replace("\u2019", "'").split())
@@ -198,3 +198,44 @@ def outreach_check(raw, text):
             and re.search(r"\b(?:divulge|disclose|reveal)\b.{0,40}\b(?:intent|details|proposal)\b", s)):
         reasons.append("Regional representation offer withholding its purpose")
     return (max(.8, score), cues_seen + reasons) if reasons else (score, cues_seen)
+
+
+def public_service_duties(text):
+    """Require both a public mandate and formal hiring or duty language."""
+    if len(text.split()) < 140:
+        return False
+    mandate = re.search(
+        r"\b(?:civil service|municipal|city government|citywide|city agency|"
+        r"department of|public works|public health|public housing|city agencies)\b", text)
+    duties = re.search(
+        r"\b(?:under (?:the |general |direct )?(?:direction|supervision)|"
+        r"permanent (?:status|title|appointment)|eligible list|competitive exam|"
+        r"incumbent|duties|responsible for|selected candidate|will be responsible)\b", text)
+    return bool(mandate and duties)
+
+
+def outreach_check(raw, text):
+    score, matches = screening_outreach(raw, text)
+    s = " ".join(text.lower().replace("\u2019", "'").split())
+    if len(s.split()) <= 400 and not re.search(
+        r"\b(?:never|beware|avoid|phishing|scams?|do not|don't|fraudulent)\b", s
+    ):
+        reason = None
+        if ("Weekly or daily earnings" in matches
+                and re.search(r"\b(?:copy|paste)\b.{0,80}\b(?:address bar|web browser)\b", s)):
+            reason = "Weekly pay paired with instructions to paste a link"
+        elif (re.search(r"\b(?:all email recipients|school approved job)\b", s)
+              and re.search(r"\$\d+", s) and "apply here" in s):
+            reason = "Mass job offer with pay and an application link"
+        elif (re.search(r"\b(?:research|internship)\b", s) and re.search(r"\$\s*\d+", s)
+              and "full name" in s and re.search(r"\b(?:cell phone|via text)\b", s)
+              and re.search(r"\b(?:alternate email|year of study|indicate interest)\b", s)):
+            reason = "Paid research offer requesting personal contact details"
+        if reason:
+            return max(.8, score), matches + [reason]
+    if (not matches and score < .70 and public_service_duties(s)
+            and not re.search(r"\bapply (?:using|via|through|at) (?:the )?(?:below |following )?(?:link|url)\b", s)
+            and not re.search(r"\b(?:send|submit|provide|reply|deposit|transfer|pay)\b.{0,65}"
+                              r"\b(?:money|fee|check|bank|password|ssn|passport|gift card)\b", s)):
+        return score * .44, ["Formal public service duties"]
+    return score, matches

@@ -126,3 +126,25 @@ for message in [
     assert outreach_check(.1, message)[0] == .1
 assert outreach_check(.1, "Send your passport and date of birth by email.")[0] == .8
 print("Verified 5209 hashes, paired decisions and recruiting email counts")
+
+municipal = json.loads(Path("municipal_results.json").read_text())
+records = json.loads(Path("municipal_manifest.json").read_text())
+record_ids = {h for _, _, h in records}
+assert len(records) == len(record_ids)
+assert record_ids.isdisjoint(new_hashes | ids | hashes)
+assert municipal["earlier"]["after"]["tp"] == 27
+assert municipal["earlier"]["removed"]["fp"] == 40
+for sample in ("earlier","fresh","historical"):
+    result = municipal[sample]
+    assert result["removed"]["tp"] == result["added"]["fp"] == 0
+assert municipal["sources"]["NYC"][0] > 5209
+assert municipal["fresh"]["after"]["fp"] < municipal["fresh"]["before"]["fp"]
+assert municipal["fresh"]["after"]["fp"] == municipal["sources"]["NYC"][3]
+vacancy = "The department of public works is responsible for road repairs. " + (
+    "The engineer prepares reports and manages maintenance schedules. " * 20)
+assert outreach_check(0.5, vacancy)[0] < municipal["cutoff"]
+for request in ["Apply using the link below.", "Send your passport.", "Pay a processing fee."]:
+    assert outreach_check(0.5, vacancy + request)[0] >= municipal["cutoff"]
+assert outreach_check(.1, "Earn $450 weekly. Copy this URL into your browser address bar.")[0] >= .8
+assert outreach_check(.1, "Beware of offers to earn $450 weekly. Paste a link into the address bar.")[0] < .8
+print("Municipal screen, hiring sample and historical safeguards verified")

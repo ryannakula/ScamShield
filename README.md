@@ -8,7 +8,25 @@
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
 
-### Fresh evaluation on 5,209 examples
+### Municipal vacancy evaluation
+
+| Sample | Previous Outreach | Current Outreach |
+|---|---:|---:|
+| NYC false alarms on 6,481 fresh listings | 506 (7.81%) | 161 (2.48%) |
+| Fresh phishing reports caught | 8 / 9 | 8 / 9 |
+| NYC false alarms on the earlier 1,069 listings | 59 | 19 |
+| Earlier phishing reports caught | 21 / 30 | 27 / 30 |
+| Historical EMSCAD detections and false alarms | 97 and 57 | 97 and 57 |
+
+The new comparison covers 6,490 examples. We treated archived city listings as genuine based on their source. Only nine scam reports survived screening, so a single detection shifts recall by 11.1 percentage points. Performance on this mix can differ from private recruiting conversations. [Results by source](municipal_results.json) · [Text hashes](municipal_manifest.json)
+
+**Why NYC postings triggered review.** Fifty of the original 59 flags had no Outreach cues. The underlying model score alone crossed the cutoff. For descriptions of at least 140 words combining a public mandate with formal duties or hiring requirements, the revised rule multiplies scores below 0.70 by 0.44 when Outreach cues are absent. It checks for application links and sensitive requests before lowering a score. We added the link safeguard after a historical fraudulent listing lost its flag. That safeguard restored the detection. The rule uses language in the vacancy and applies across employers.
+
+**Where six detections came from.** On replay, four of the nine missed messages paired pay promises with application links or browser instructions. Two described paid research and asked for personal contact information. An attachment-based work offer, a research invitation and an initial tutoring inquiry still passed below the cutoff. These examples informed the rules.
+
+**Sampling.** We screened six archived NYC exports by job ID and removed texts shorter than 25 words. We rejected hashed word-trigram cosine similarity of 0.62 or higher against earlier corpora and retained texts. Fresh refers to previously unused examples and includes older postings. We extracted the quoted messages from University of Puget Sound phishing reports. We also reviewed 2,327 top-level posts from the 2024 Hacker News hiring threads. The previous version flagged 27 and the current version flagged 27. Their true labels are unknown, so these posts are excluded from performance metrics. [Data collection and sources](municipal_data.py) · [Hiring threads](hiring_threads.json)
+
+### Earlier evaluation on 5,209 examples
 
 | Outreach check | Scams caught | Missed | Recall | Recruiting emails flagged | Public vacancies flagged |
 |---|---:|---:|---:|---:|---:|
@@ -135,6 +153,8 @@ python collect_field.py data
 python audit_field.py data
 python collect_screening.py data
 python audit_screening.py data
+python municipal_data.py data
+python audit_municipal.py data
 python verify_outreach.py
 ~~~
 
