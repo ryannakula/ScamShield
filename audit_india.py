@@ -12,7 +12,7 @@ from benchmark import metrics
 from field_test import CUTOFF
 from inference import booster, matrix, read
 from lexical import predict, vectorize, split
-from outreach import municipal_outreach, outreach_check, refine_outreach
+from outreach import municipal_outreach, india_outreach, refine_outreach
 
 
 def score(rows, cache):
@@ -62,7 +62,7 @@ def prior(folder):
         stream = io.TextIOWrapper(archive.open("spam_ham_india.csv"),encoding="utf8",errors="replace")
         sms = [("spam",i,r["Msg"]) for i,r in enumerate(csv.DictReader(stream)) if i in (947,2103)]
     flags = [sum(fn(float(v),t)[0]>=CUTOFF for (_,_,t),v in zip(sms,score(sms,d/"sms.scores")))
-             for fn in (municipal_outreach,outreach_check)]
+             for fn in (municipal_outreach,india_outreach)]
     earlier = [r for file in ("retained","extra") for r in json.loads((folder/"field6"/(file+".json")).read_text()) if r[0]!="Hiring forum"]
     city = evaluate(earlier,d,"city")
     older = evaluate(json.loads((folder/"field5/retained.json").read_text()),d,"older")

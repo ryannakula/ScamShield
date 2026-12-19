@@ -1,0 +1,78 @@
+{
+  "before": {
+    "accuracy": 0.6203703703703703,
+    "precision": 0.9523809523809523,
+    "recall": 0.3333333333333333,
+    "f1": 0.49382716049382713,
+    "tn": 94,
+    "fp": 2,
+    "fn": 80,
+    "tp": 40
+  },
+  "before_misses": {
+    "fake_offer_letter": 12,
+    "identity_theft": 9,
+    "overseas_job": 12,
+    "money_mule": 12,
+    "fake_placement_agency": 12,
+    "govt_job_scam": 12,
+    "mlm_recruitment": 11
+  },
+  "after": {
+    "accuracy": 0.9907407407407407,
+    "precision": 0.9836065573770492,
+    "recall": 1.0,
+    "f1": 0.9917355371900827,
+    "tn": 94,
+    "fp": 2,
+    "fn": 0,
+    "tp": 120
+  },
+  "after_misses": {},
+  "replay": {
+    "Naukri and fraud archive": {
+      "size": 10497,
+      "new_rule_matches": 0
+    },
+    "Earlier mail and jobs": {
+      "size": 5209,
+      "new_rule_matches": 0
+    },
+    "NYC and Puget Sound": {
+      "size": 6490,
+      "new_rule_matches": 0
+    },
+    "EMSCAD": {
+      "size": 3904,
+      "new_rule_matches": 0
+    }
+  },
+  "public": {
+    "total": 177,
+    "before": 2,
+    "after": 2,
+    "added": 0
+  },
+  "stress": {
+    "before": {
+      "accuracy": 0.7520710059171598,
+      "precision": 0.9112595419847328,
+      "recall": 0.5617647058823529,
+      "f1": 0.6950509461426492,
+      "tn": 1587,
+      "fp": 93,
+      "fn": 745,
+      "tp": 955
+    },
+    "after": {
+      "accuracy": 0.7674556213017751,
+      "precision": 0.9154545454545454,
+      "recall": 0.5923529411764706,
+      "f1": 0.7192857142857143,
+      "tn": 1587,
+      "fp": 93,
+      "fn": 693,
+      "tp": 1007
+    }
+  }
+}

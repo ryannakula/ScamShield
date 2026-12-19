@@ -8,7 +8,36 @@
 
 Choose **Outreach check** for unsolicited messages. Use **Tree + full text** for advertised vacancies. **Batch review** screens up to 250 messages in a UTF-8 CSV under 2 MB. Use one column named `text`, quote commas and remove confidential information. Download row numbers, review flags, scores, cutoffs, method and cues. Use **Fresh data** for the comparison.
 
-### India evaluation and earlier error analysis
+### Indian recruitment messages and the 80 simulated misses
+
+Open **India scam guide** for [reported fraud patterns and official Indian advisories](india_guide.md). The seven groups below come from generated JobKavach messages. They do not measure how often these scams occur in India.
+
+| Missed scenario | Earlier misses | Cue added to Outreach check |
+|---|---:|---|
+| Fake appointment | 12 | Payment for joining formalities or a seat |
+| Government job impersonation | 12 | Security payment to confirm a posting |
+| Placement agency | 12 | Plan purchase required to forward a CV |
+| Identity theft | 9 | Interview request for ID and bank details together |
+| Overseas offer | 12 | Payment for an overseas job reservation |
+| Money mule | 12 | Personal account and crypto wallet transfers |
+| Recruitment scheme | 11 | Investment tied to earnings and team building |
+
+| Comparison at the same cutoff | Previous | Updated |
+|---|---:|---:|
+| Original simulated scams detected / 120 | 40 | 120 |
+| False alarms / 96 simulated legitimate examples | 2 | 2 |
+| Wider simulated training sample detected / 1,700 | 955 | 1,007 |
+| False alarms / 1,680 simulated legitimate training examples | 93 | 93 |
+| Public hiring posts flagged / 177 | 2 | 2 |
+| Archived Naukri flags / 10,474 | 361 | 361 |
+
+We inspected the 80 misses and developed additional rules using the same examples. The perfect replay reflects repeated templates. On the wider [JobKavach](https://huggingface.co/datasets/srujansrutha/jobkavach-india-job-scams) training split, 693 scams still passed. Both samples are development data. No labelled real-world Indian scam detection rate can be inferred.
+
+**Public recruiting messages.** We screened top-level posts from 48 [Hacker News hiring threads](india_threads.json) across 2022, 2023, 2025 and 2026 via the [Algolia API](https://hn.algolia.com/api). We required 20 words, recruitment language and a mention of India or a selected Indian city within the first 180 characters. This can include multinational posts. We excluded near duplicates at word-trigram similarity of 0.62 against the earlier forum sample and other retained messages. Of 327 candidates, 177 remained. These are public posts with unknown authenticity, not verified recruiters or private conversations. Both versions flagged the same two. Only IDs and text hashes are published in the [manifest](recruiter_manifest.json).
+
+**Regression checks.** The new rules only raise scores. No new rule fired on 26,100 earlier records across four archived comparisons. The original models and cutoff are unchanged. [Results](recruiter_results.json) · [Collection](collect_recruiters.py) · [Audit](audit_recruiters.py)
+
+### Earlier India evaluation and error analysis
 
 Try **UPI fee request** or **Hinglish job offer**. Both select Outreach check automatically. The underlying English models are unchanged. Additional rules combine payment requests, job context, rupee amounts and instructions to contact someone. A salary in rupees or a WhatsApp contact alone does not trigger these rules. Coverage of Romanized Hindi is limited. Do not submit private identifiers.
 
@@ -182,6 +211,8 @@ python municipal_data.py data
 python audit_municipal.py data
 python india_data.py data
 python audit_india.py data
+python collect_recruiters.py data
+python audit_recruiters.py data
 python verify_outreach.py
 ~~~
 

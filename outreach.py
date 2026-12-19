@@ -254,7 +254,7 @@ def administrative_duties(s):
     return bool(reporting and len(set(tasks)) >= 2)
 
 
-def outreach_check(raw, text):
+def india_outreach(raw, text):
     return refine_outreach(*municipal_outreach(raw, text), text)
 
 
@@ -311,3 +311,49 @@ def refine_outreach(score, matches, text):
                               r"forward payments?|processing fee|reply to|click here)\b", s)):
         return score * .44, ["Formal reporting structure and administrative duties"]
     return score, matches
+
+
+def india_risk(text):
+    """Require linked risk cues. Neither a location nor an employer name is evidence."""
+    s = " ".join(text.casefold().replace("\u2019", "'").split())
+    if len(s.split()) > 400 or re.search(
+            r"\b(?:beware|fraud alert|scam alert|never|avoid paying|don't|do not|will not|"
+            r"does not|no need to|without|no fees?)\b(?! share this message)", s):
+        return None
+
+    amount = re.search(r"(?:\u20b9|\brs\.?|\binr)\s*[\d,]+", s)
+    payment = re.search(r"\b(?:pay|deposit|transfer|send|remit|clear|buy|purchase)\b", s)
+    selection = re.search(r"\b(?:job|posting|appointment|offer|joining|selected|merit list|vacancy)\b", s)
+    if amount and selection and payment and re.search(
+            r"joining (?:formalities )?charges?|security amount|seat reservation|"
+            r"job offer reservation|job confirmation fee|uniform charges?", s):
+        return "Payment demanded to secure a job or confirm an appointment"
+    if amount and payment and re.search(r"visa|work permit|overseas|abroad", s) and re.search(
+            r"reservation|guaranteed|whatsapp only|consultancy|agent's account", s):
+        return "Overseas recruitment payment with an unverified booking or agent"
+    if amount and re.search(r"\b(?:buy|purchase|subscribe|upgrade)\b", s) and re.search(
+            r"forward|shortlist|recommend|submit", s) and re.search(
+            r"your (?:profile|resume|cv)", s) and re.search(r"plan|premium|package|subscription", s):
+        return "Buying a service is a condition for forwarding your application"
+    if re.search(r"\b(?:interview|shortlist|screening)\b", s) and re.search(
+            r"\b(?:aadhaar|aadhar|pan card)\b", s) and re.search(
+            r"\b(?:bank account number|ifsc|bank details)\b", s) and re.search(
+            r"\b(?:send|provide|submit|fill|share|enter|upload)\b", s):
+        return "Identity and banking details requested at interview stage"
+    if re.search(r"\b(?:usdt|crypto|bitcoin|btc)\b", s) and re.search(
+            r"\b(?:your account|personal account|your bank|own account)\b", s) and re.search(
+            r"\b(?:send|forward|transfer|remit)\b.{0,65}\bwallet\b", s):
+        return "Personal account used to forward funds to a crypto wallet"
+    if amount and re.search(r"investment of|invest (?:just |only )?|initial investment", s) and re.search(
+            r"build your (?:own )?team|recruit others|downline", s) and re.search(
+            r"\b(?:earn|income|commission|per month)\b", s):
+        return "Upfront investment tied to earning by recruiting others"
+    return None
+
+
+def outreach_check(raw, text):
+    previous, matches = india_outreach(raw, text)
+    reason = india_risk(text)
+    if reason:
+        return max(.8, previous), matches + [reason]
+    return previous, matches

@@ -169,3 +169,21 @@ for msg in ["Salary INR 80000 per month. Apply via careers portal.",
             "Our hiring team uses WhatsApp to schedule interviews."]:
     assert outreach_check(.1, msg)[0] == .1, msg
 print("India samples, prior detections and fee safeguards verified")
+
+from outreach import india_risk
+audit = json.loads(Path("recruiter_results.json").read_text())
+assert sum(audit["before_misses"].values()) == 80
+assert audit["after"]["fn"] == 0
+for pair in (audit,audit["stress"]):
+    assert pair["after"]["tp"] > pair["before"]["tp"]
+    assert pair["after"]["fp"] == pair["before"]["fp"]
+assert audit["public"]["added"] == 0
+assert all(group["new_rule_matches"] == 0 for group in audit["replay"].values())
+assert india_risk("To confirm the posting, deposit a security amount of Rs 4000.")
+assert india_risk("Submit Aadhaar and IFSC for your interview.")
+for text in ("Never submit Aadhaar and IFSC for an interview.",
+             "Submit your CV for an interview. Payroll collects bank details after joining.",
+             "Our overseas team will pay your visa expenses.",
+             "We build crypto wallet software. Send a CV to our hiring team."):
+    assert not india_risk(text), text
+print("Recruiter comparisons and identity safeguards passed")

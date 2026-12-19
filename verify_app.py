@@ -3,6 +3,10 @@ from streamlit.testing.v1 import AppTest
 app = AppTest.from_file("app.py", default_timeout=120).run()
 assert not app.exception, app.exception
 assert any(t.label == "Batch review" for t in app.tabs)
+assert any(t.label == "India scam guide" for t in app.tabs)
+assert any("1930" in m.value for m in app.markdown)
+app.selectbox[0].select("Interview documents").run()
+assert any("Identity and banking" in m.value for m in app.markdown)
 app.selectbox[0].select("UPI fee request").run()
 assert app.selectbox[1].value == "Outreach check"
 assert any("Recruitment fee" in m.value for m in app.markdown)

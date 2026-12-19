@@ -17,6 +17,7 @@ for split in ("validation", "test"):
     report[split].update({k: experiment[split][k] for k in new_models})
 winner = experiment["candidate"]
 field = read("india_results.json")
+audit = read("recruiter_results.json")
 mode = "Outreach check"
 report["validation"][mode] = {"cutoff": field["cutoff"]}
 report["test"][mode] = field["historical"]["after"]
@@ -25,6 +26,8 @@ examples = {
     "Custom text": "",
     "UPI fee request": "Your job is confirmed. Pay a joining fee of \u20b92,000 through UPI to reserve your spot.",
     "Hinglish job offer": "Ghar se kaam karein. Roz \u20b93,000 kamaiye. WhatsApp par join karo.",
+    "Interview documents": "Please submit your Aadhaar and bank account number to get the interview link.",
+    "Job confirmation payment": "Transfer Rs 3500 as a security amount to confirm your posting on the merit list.",
     "Weekly pay link": "Earn $400 weekly. Copy and paste the link into your web browser to sign up.",
     "Tutoring payment": "I need a tutor for my daughter. Please send your address for an advance payment by cheque.",
     "Equipment paycheck": "A paycheck for office supplies is attached. Please make a mobile deposit today.",
@@ -90,12 +93,12 @@ if light:
     </style>""")
 st.title("ScamShield | Job fraud screening")
 st.write("Check a job offer or screen a CSV. Review flagged messages before taking action.")
-review, batch, compare, external, notes = st.tabs(["Review a posting", "Batch review", "Compare models", "Fresh data", "How it works"])
+review, batch, compare, external, scams, notes = st.tabs(["Review a posting", "Batch review", "Compare models", "Fresh data", "India scam guide", "How it works"])
 with review:
     left, right = st.columns([1, 1.1], gap="large")
     with left:
         def choose_example():
-            if st.session_state.example in ("UPI fee request", "Hinglish job offer"):
+            if st.session_state.example in ("UPI fee request", "Hinglish job offer", "Interview documents", "Job confirmation payment"):
                 st.session_state.scorer = mode
 
         sample = st.selectbox("Message or example", list(examples), key="example", on_change=choose_example)
@@ -206,7 +209,38 @@ with compare:
                       **{k.title(): f"{m[k]:.2%}" for k in ["precision","recall","f1","accuracy"]}})
     st.dataframe(table, hide_index=True, width="stretch")
     st.caption("Always predicting ordinary gives 95.88% accuracy and catches zero scams. Compare recall and false alarms together.")
+with scams:
+    st.markdown(Path(__file__).with_name("india_guide.md").read_text(encoding="utf8"))
+    st.subheader("Which simulated scams did the earlier version miss?")
+    st.caption("JobKavach generated these scenarios. They are not victim reports. We used the misses to develop the rules, then replayed the same messages.")
+    patterns = {
+        "fake_offer_letter": ("Fake appointment letter", "Pay joining charges to keep a seat"),
+        "govt_job_scam": ("Government job impersonation", "Deposit money to confirm a posting"),
+        "fake_placement_agency": ("Placement service", "Buy a plan before your CV is forwarded"),
+        "identity_theft": ("Identity theft", "Send Aadhaar and bank details for an interview"),
+        "money_mule": ("Money mule", "Move funds from your account to a crypto wallet"),
+        "overseas_job": ("Overseas job", "Pay to reserve a job before a visa is issued"),
+        "mlm_recruitment": ("Recruitment scheme", "Invest upfront and earn by building a team"),
+    }
+    st.dataframe([{"Scenario":title, "Warning sign":cue, "Missed before":audit["before_misses"][key],
+                   "Missed now":audit["after_misses"].get(key,0)}
+                  for key,(title,cue) in patterns.items()], hide_index=True, width="stretch")
+    st.caption("Try Interview documents or Job confirmation payment in Review a posting. Both are fictional examples.")
 with external:
+    st.subheader("Public recruiting messages mentioning India")
+    public = audit["public"]
+    st.write(f"Of **{public['total']} public hiring posts**, the previous check flagged **{public['before']}** and the updated check flagged **{public['after']}**. New flags: {public['added']}.")
+    st.caption("Hacker News hiring threads from 2022, 2023, 2025 and 2026. These public posts mention India or an Indian city near the start. Their authenticity is unknown, so we cannot count false alarms here.")
+    st.subheader("Indian scam simulations")
+    p,q = audit["before"],audit["after"]
+    st.write(f"On the same 120 simulated scams, detections rose from **{p['tp']} to {q['tp']}**. False alarms on 96 simulated legitimate messages stayed at **{q['fp']}**.")
+    st.caption("We developed these rules using the 80 misses. Repeated templates make this replay easier. See India scam guide for the seven patterns.")
+    p,q = audit["stress"]["before"],audit["stress"]["after"]
+    st.write(f"On a wider set of {sum(q[k] for k in ('tp','fp','tn','fn')):,} generated training messages, detections went from {p['tp']} to {q['tp']} out of {q['tp']+q['fn']}. False alarms went from {p['fp']} to {q['fp']} out of {q['fp']+q['tn']}.")
+    st.caption("Both comparisons use development data. Neither measures accuracy on real Indian scams.")
+    st.divider()
+    st.subheader("Earlier benchmarks")
+    st.caption("The figures below compare earlier releases. The latest rules did not change any decisions on these archived job and email sets.")
     st.subheader("India job listings and archived fraud emails")
     fresh = field["fresh"]
     before, after = fresh["before"], fresh["after"]
@@ -217,20 +251,17 @@ with external:
         col.metric(label, after[key], delta=after[key]-before[key],
                    delta_color="normal" if key=="tp" else "inverse", border=True)
     st.write(f"**Indian listings** · Flags went from {before['fp']/controls:.2%} to {after['fp']/controls:.2%}. The listings are presumed genuine based on their source. Individual employers were not verified.")
-    st.caption("These examples are new to this evaluation but come from archives. The international emails cannot measure recall on Indian scams.")
+    st.caption("These examples come from archives. The international emails cannot measure recall on Indian scams.")
     st.subheader("India message checks")
     a,b = field["sms"]
     st.write(f"Outreach flagged {a} of 2 selected Indian job SMS messages before and {b} of 2 now. Both were labelled spam. Neither was independently verified as fraud.")
-    sim = field["synthetic"]
-    p,q = sim["before"],sim["after"]
-    st.write(f"On simulated Indian messages from JobKavach, detections went from {p['tp']} to {q['tp']} of {q['tp']+q['fn']} scam scenarios. False alarms went from {p['fp']} to {q['fp']} of {q['fp']+q['tn']} legitimate scenarios.")
     with st.expander("What happened to the three misses and 161 NYC flags?"):
         city = field["earlier"]
         st.write(f"On replay, {city['after']['fp']} of 6,481 NYC vacancies triggered review, down from 161. The check now recognizes formal reporting lines together with administrative duties.")
         st.write("The check now flags a student employment attachment and a research offer requesting several private details. The tutoring inquiry still passes. Asking about tutoring availability alone can also be legitimate.")
     rows = []
-    for name, group in [("Naukri + international email",fresh),("India simulations",sim),("NYC + Puget Sound replay",field["earlier"]),("Earlier replay",field["older"]),("Historical EMSCAD",field["historical"])]:
-        for method, key in [(winner,"default"),("Previous Outreach","before"),("Current Outreach","after")]:
+    for name, group in [("Naukri + international email",fresh),("NYC + Puget Sound replay",field["earlier"]),("Earlier replay",field["older"]),("Historical EMSCAD",field["historical"])]:
+        for method, key in [(winner,"default"),("Before India rules","before"),("Current Outreach","after")]:
             m = group[key]
             rows.append({"Sample":name, "Method":method, "Caught":m["tp"], "Missed":m["fn"],
                          "Control flags":m["fp"],"Recall":f'{m["recall"]:.1%}'})
