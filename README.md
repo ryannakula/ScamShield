@@ -8,7 +8,13 @@
 
 Open the **Ask ScamShield** tab to ask about recruiter messages, payment requests, documents, scores and reporting options. Choose **Explain my review** to discuss the current posting, or type `Check: Pay a joining fee via UPI to confirm your job.` to run Outreach check in chat. Ask `Why?` for the latest result.
 
-The assistant uses topic rules and curated answers alongside the existing ML classifier. It cannot authenticate a recruiter, open links, access inboxes or answer arbitrary questions. There is no external chat API or API key. The Streamlit server processes your input. Remove private details before submitting. Up to eight exchanges are kept in session memory. **Clear chat** removes that history and the chat result, leaving the separate posting editor unchanged.
+Open-ended questions use [Qwen3 0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) via [llama.cpp](https://github.com/abetlen/llama-cpp-python) on the Streamlit server. Try *A recruiter offered me a remote job without an interview. What should I ask them?* Then ask *Draft a short reply.* The model sees up to three recent exchanges. It can make mistakes and cannot authenticate a recruiter, open links or access inboxes.
+
+**How answers are chosen.** The classifier handles explicit message checks. Reporting, payment, account safety and score questions use reviewed answers when the topic is recognized. Other questions go to the small language model. Generated replies are marked Qwen3. The app falls back to guided answers when generation is unavailable or an output check rejects the answer. Select **Use guided answers only** under **How this chat works** to disable generation.
+
+**Runtime.** The first generative turn downloads approximately 397 MB of [quantized weights](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) and verifies a pinned SHA-256 digest before loading. A process-wide lock serializes generation. Each request starts a new prompt with session-local history. The CPU wheel is pinned for Python 3.11 to 3.13 on Linux x86-64, Windows x64 and Apple Silicon. Use Python 3.12 for the full project. Run `python verify_generative.py` to exercise generation and follow-ups.
+
+**Privacy.** There is no external chat API or API key. The Streamlit server processes your input. Remove private details before submitting. Up to eight exchanges are kept in session memory. **Clear chat** removes that history and the chat result, leaving the separate posting editor unchanged.
 
 ## External evaluation
 

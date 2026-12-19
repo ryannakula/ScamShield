@@ -191,6 +191,11 @@ with review:
 
 with chat:
     from chat_help import reply
+    from generative import Assistant, needs_ai
+
+    @st.cache_resource(show_spinner=False)
+    def chat_model():
+        return Assistant()
 
     def classify_message(offer):
         from inference import matrix
@@ -206,7 +211,10 @@ with chat:
     if clear.button("Clear chat", key="clear_chat", width="stretch"):
         st.session_state.pop("chat_log", None)
         st.session_state.pop("chat_result", None)
-    st.caption("Guided answers and live message screening. The server processes your text. Remove names, links, phone numbers and private details first.")
+    st.caption("Generative AI for job scam questions and follow-ups. Answers can be wrong. The server processes your text. Remove private details first.")
+    with st.expander("How this chat works"):
+        st.write("Qwen3 runs on the app server and uses the last three exchanges. The first AI reply may take longer while the model loads. Payment, reporting and account safety questions use reviewed guidance. Start with Check: to use the Outreach classifier.")
+        st.checkbox("Use guided answers only", key="guided_only")
     log = st.session_state.setdefault("chat_log", [])
     shortcuts = st.columns(3)
     prompt = None
@@ -219,25 +227,44 @@ with chat:
     if typed or prompt:
         display, response, latest = reply(typed or prompt, classify_message,
                                           st.session_state.get("chat_result"), current_review)
+        question = typed or prompt
+        if not st.session_state.guided_only and needs_ai(question, latest or current_review):
+            history = [(q, a.removeprefix("AI answer / ")) for q,a in log]
+            with st.spinner("Preparing an AI answer. The first request loads the model..."):
+                try:
+                    generated = chat_model().answer(question, history, response)
+                except (ImportError, OSError, RuntimeError, ValueError, TimeoutError, MemoryError):
+                    generated = None
+            if generated:
+                response = "AI answer / " + generated
+            else:
+                response = "**Guided fallback** · No AI answer available for this question.\n\n" + response
         st.session_state.chat_result = latest
         log.append((display, response))
         del log[:-8]
+    def render_answer(response):
+        if response.startswith("AI answer / "):
+            st.caption("GENERATIVE AI  /  QWEN3")
+            st.text(response.removeprefix("AI answer / "))
+        else:
+            st.markdown(response)
+
     with thread:
         if not log:
             with st.chat_message("assistant"):
-                st.markdown("Hi! Ask about a recruiter, a fee or a warning. To check an offer, try **Check: Pay a joining fee via UPI to confirm your job.**")
+                st.markdown("Ask me about a recruiter or a suspicious offer. Try **How can I politely ask for proof of a job opening?** To check an offer, try **Check: Pay a joining fee via UPI to confirm your job.**")
         if len(log) > 1:
             with st.expander("Earlier messages"):
                 for display, response in log[:-1]:
                     with st.chat_message("user"):
                         st.text(display)
                     with st.chat_message("assistant"):
-                        st.markdown(response)
+                        render_answer(response)
         for display, response in log[-1:]:
             with st.chat_message("user"):
                 st.text(display)
             with st.chat_message("assistant"):
-                st.markdown(response)
+                render_answer(response)
 
 with batch:
     import csv
