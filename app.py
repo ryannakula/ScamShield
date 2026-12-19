@@ -233,7 +233,9 @@ with chat:
             with st.spinner("Preparing an AI answer. The first request loads the model..."):
                 try:
                     generated = chat_model().answer(question, history, response)
-                except (ImportError, OSError, RuntimeError, ValueError, TimeoutError, MemoryError):
+                except (ImportError, OSError, RuntimeError, ValueError, TimeoutError, MemoryError) as exc:
+                    import logging
+                    logging.warning("Chat runtime unavailable (%s, status %s)", type(exc).__name__, getattr(exc, "code", "-"))
                     generated = None
             if generated:
                 response = "AI answer / " + generated
